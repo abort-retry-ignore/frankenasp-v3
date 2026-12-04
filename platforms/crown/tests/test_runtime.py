@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Process-level ASP1 tests for the Crown helper against a factory ABI mock."""
 import os
 import pathlib
 import struct
 import subprocess
 import sys
-import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CHILD = ROOT / sys.argv[1]

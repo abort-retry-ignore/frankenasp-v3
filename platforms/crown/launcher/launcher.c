@@ -166,12 +166,16 @@ static void gain_override(int etc)
     read_at(fd, text, (size_t)st.st_size, 0);
     if (close(fd) < 0)
         fail("close gain override");
-    int db = 0, digits = 0;
-    for (off_t i = 0; i < st.st_size && text[i] != '\n'; ++i) {
-        require(text[i] >= '0' && text[i] <= '9' && ++digits <= 2, "gain override digits");
+    off_t digits = st.st_size;
+    if (text[digits - 1] == '\n')
+        --digits;
+    require(digits >= 1 && digits <= 2, "gain override digits");
+    int db = 0;
+    for (off_t i = 0; i < digits; ++i) {
+        require(text[i] >= '0' && text[i] <= '9', "gain override digits");
         db = db * 10 + (text[i] - '0');
     }
-    require(digits && db <= 36, "gain override range");
+    require(db <= 36, "gain override range");
     snprintf(gain_env, sizeof gain_env, "CROWN_ASP_GAIN_DB=%d", db);
 }
 
