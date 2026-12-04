@@ -4,7 +4,7 @@
 #include <string.h>
 
 static unsigned load_n,unload_n,init_n,create_n,device_n,sync_n,speaker_n,asr_n,destroy_n,deinit_n;
-static int bad;
+static int bad, speaker_live, asr_live;
 static uint8_t speaker_handle,asr_handle;
 static int16_t last_l,last_r;
 
@@ -47,11 +47,15 @@ static void *mock_create(uint32_t type,uint32_t fmt,uint32_t ch,uint32_t rate,
  ++create_n;
  if(type==3u) {
   if(fmt!=1u || ch!=2u || rate!=48000u || ofmt!=1u || och!=2u || orate!=48000u) flag("speaker geometry");
-  return fault("create-speaker") ? NULL : &speaker_handle;
+  if(fault("create-speaker")) return NULL;
+  speaker_live=1;
+  return &speaker_handle;
  }
  if(type==0u) {
   if(fmt!=6u || ch!=6u || rate!=16000u || ofmt!=1u || och!=1u || orate!=16000u) flag("asr geometry");
-  return fault("create-asr") ? NULL : &asr_handle;
+  if(fault("create-asr")) return NULL;
+  asr_live=1;
+  return &asr_handle;
  }
  flag("pipeline type");
  return NULL;
@@ -108,24 +112,35 @@ static int32_t asr_process(const uint8_t *in,uint32_t *ni,int16_t *out,uint32_t 
  ++asr_n;
  if(fault("asr-consumed")) *ni=CROWN_QUANTUM-1;
  if(fault("asr-count")) *no=CROWN_QUANTUM-1;
- return fault("asr-process") ? -1 : 0;
+ return fault("asr-process") || (asr_n==5 && fault("asr-process-late")) ? -1 : 0;
 }
 
 static int32_t mock_process(void *p,const void *in,uint32_t *ni,void *out,uint32_t *no,int32_t flags,asp_time32 ts) {
  if(flags || !in || !out || !ni || !no) {flag("process arguments");return -1;}
- if(p==&speaker_handle) return speaker_process(in,ni,no);
- if(p==&asr_handle) return asr_process(in,ni,out,no,ts);
+ if(p==&speaker_handle) {
+  if(!speaker_live || speaker_n!=asr_n || ts.sec || ts.nsec) flag("Speaker order/timestamp");
+  return speaker_process(in,ni,no);
+ }
+ if(p==&asr_handle) {
+  if(!asr_live || (speaker_live && speaker_n!=asr_n+1)) flag("ASR order");
+  return asr_process(in,ni,out,no,ts);
+ }
  flag("process handle");
  return -1;
 }
 
 static int32_t mock_destroy(void *p) {
  ++destroy_n;
- if(p!=&speaker_handle && p!=&asr_handle) flag("destroy handle");
+ if(p==&asr_handle && asr_live) asr_live=0;
+ else if(p==&speaker_handle && speaker_live && !asr_live) speaker_live=0;
+ else flag("destroy order");
  return fault("destroy") ? -1 : 0;
 }
 
-static void mock_deinit(void) { ++deinit_n; }
+static void mock_deinit(void) {
+ if(speaker_live || asr_live) flag("deinit before destroy");
+ ++deinit_n;
+}
 
 int asp_vendor_load(factory_abi *v) {
  ++load_n;

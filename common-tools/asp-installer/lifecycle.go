@@ -348,7 +348,11 @@ func installOrUpdatePlan(plan asp.AssetPlan, items map[string][]byte, source, mo
 	if update {
 		result["action"] = "update"
 	}
-	e := withLock(func() error {
+	prepared, e := asp.PrepareFactoryDeployment(plan, items, mode)
+	if e != nil {
+		return nil, e
+	}
+	e = withLock(func() error {
 		exists := false
 		if _, e := os.Lstat(destination); e == nil {
 			exists = true
@@ -372,7 +376,7 @@ func installOrUpdatePlan(plan asp.AssetPlan, items map[string][]byte, source, mo
 		if exists {
 			sourceID, _ = idOf(destination)
 		}
-		if err := preflightBuildPlan(result["action"].(string), mode, plan, items, skipBackup, m); err != nil {
+		if err := preflightBuildPlan(result["action"].(string), mode, plan, prepared, skipBackup, m); err != nil {
 			return err
 		}
 		m.Phase("Preparing separate immutable runtime generation")
@@ -386,13 +390,6 @@ func installOrUpdatePlan(plan asp.AssetPlan, items map[string][]byte, source, mo
 				_ = os.RemoveAll(stage)
 			}
 		}()
-		prepared := make(map[string][]byte, len(items))
-		for p, v := range items {
-			if mode == "live" && strings.HasPrefix(p, "vendor/") {
-				continue
-			}
-			prepared[p] = v
-		}
 		miccal, err := discoverMiccal()
 		if err != nil {
 			return err
@@ -419,7 +416,7 @@ func installOrUpdatePlan(plan asp.AssetPlan, items map[string][]byte, source, mo
 			if e != nil || now != sourceID {
 				return errors.New("installed runtime identity changed during update")
 			}
-			diff, e := compareInstalledWithPlan(plan, items, mode, destination, miccal)
+			diff, e := compareInstalledWithPlan(plan, prepared, mode, destination, miccal)
 			if e != nil {
 				return e
 			}

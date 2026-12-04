@@ -311,7 +311,11 @@ func run() error {
 		if er != nil {
 			return er
 		}
-		diff, e := compareInstalledWithPlan(assetPlan, collectedItems, mode, destination, miccal)
+		prepared, e := asp.PrepareFactoryDeployment(assetPlan, collectedItems, mode)
+		if e != nil {
+			return e
+		}
+		diff, e := compareInstalledWithPlan(assetPlan, prepared, mode, destination, miccal)
 		if e != nil {
 			return e
 		}

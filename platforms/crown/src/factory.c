@@ -2,6 +2,7 @@
 #include "io.h"
 #ifdef ASP_BIONIC
 #include "bionic_compat.h"
+#include "sha256.h"
 #else
 #include <dlfcn.h>
 #include <stdlib.h>
@@ -32,6 +33,28 @@ static void report_frames(const char *what,uint32_t in,uint32_t out,uint32_t wan
 }
 
 #ifndef ASP_TEST_ONLY
+static const uint8_t qualified_asp_sha256[32] = {
+ 0x37, 0xc9, 0x24, 0x84, 0x16, 0x87, 0x30, 0x22,
+ 0xad, 0x21, 0x0c, 0x50, 0x63, 0x85, 0x25, 0xed,
+ 0xb8, 0xf0, 0xa7, 0x7e, 0xe9, 0x42, 0xce, 0xd3,
+ 0x0f, 0x95, 0x7b, 0xd7, 0x4b, 0x88, 0x1d, 0x18
+};
+static const uint8_t deployment_config_sha256[32] = {
+ 0x96, 0x73, 0xad, 0xb5, 0x4c, 0x23, 0x71, 0x54,
+ 0x8d, 0x90, 0x3c, 0x88, 0x8f, 0x9b, 0xa0, 0x2f,
+ 0x40, 0xff, 0xb3, 0x78, 0x35, 0x1b, 0x92, 0xc6,
+ 0x99, 0xa3, 0xa5, 0xf5, 0x57, 0x71, 0x5a, 0xc0
+};
+
+static int validate_factory_file(const char *path,const uint8_t expected[32]) {
+ uint8_t digest[32];
+ if(file_sha256(path,digest) || memcmp(digest,expected,sizeof(digest))) {
+  report("crown: unsupported factory profile: ");report(path);report("\n");
+  return -1;
+ }
+ return 0;
+}
+
 static void *library;
 
 static int bind_one(const char *name,void *out) {
@@ -44,6 +67,8 @@ static int bind_one(const char *name,void *out) {
 int asp_vendor_load(factory_abi *v) {
  if(!v || library) return -1;
  memset(v,0,sizeof(*v));
+ if(validate_factory_file(FACTORY_PATH,qualified_asp_sha256) ||
+    validate_factory_file(CONFIG_DIR,deployment_config_sha256)) return -1;
  library=dlopen(FACTORY_PATH,2);
  if(!library) {
   const char *e=dlerror();
@@ -93,15 +118,6 @@ int factory_open(factory_adapter *a,const factory_abi *v) {
   a->lead=s && s[0]>='0' && s[0]<='8' ? (unsigned)(s[0]-'0') : 2u;
   if(!a->use_speaker) a->lead=0;
  }
- {
-  const char *s=getenv("CROWN_ASP_GAIN_DB");
-  int db=CROWN_DEFAULT_GAIN_DB;
-  if(s && s[0]>='0' && s[0]<='9') {db=0;for(;*s>='0' && *s<='9' && db<40;s++) db=db*10+(*s-'0');}
-  if(db>36) db=36;
-  int32_t q=256;
-  for(int i=0;i<db;i++) q=(int32_t)(((int64_t)q*287+128)/256);
-  a->gain_q8=q;a->limit_q15=32768;
- }
  if(a->use_speaker) {
   a->speaker=a->abi.create(PIPE_SPEAKER,FMT_PCM16,2,48000,FMT_PCM16,2,48000);
   if(!a->speaker) {report("crown: speaker pipeline failed\n");goto failed;}
@@ -134,27 +150,6 @@ static void upsample(factory_adapter *a,const uint8_t *raw) {
    a->ref48[(n*3+k)*2+1]=(int16_t)yr;
   }
   a->last_l=(int16_t)l;a->last_r=(int16_t)r;
- }
-}
-
-static void apply_gain(factory_adapter *a,int16_t *out) {
- if(a->gain_q8==256) return;
- int32_t peak=0;
- for(unsigned i=0;i<CROWN_QUANTUM;i++) {
-  int32_t v=out[i]<0?-(int32_t)out[i]:out[i];
-  if(v>peak) peak=v;
- }
- int64_t loud=((int64_t)peak*a->gain_q8)>>8;
- int32_t want=32768;
- if(loud>CROWN_LIMIT) want=(int32_t)(((int64_t)CROWN_LIMIT<<15)/loud);
- if(want<a->limit_q15) a->limit_q15=want;
- else a->limit_q15+=(want-a->limit_q15)/48;
- int64_t g=((int64_t)a->gain_q8*a->limit_q15)>>15;
- for(unsigned i=0;i<CROWN_QUANTUM;i++) {
-  int64_t y=((int64_t)out[i]*g)>>8;
-  if(y>32767) y=32767;
-  if(y<-32768) y=-32768;
-  out[i]=(int16_t)y;
  }
 }
 
@@ -192,7 +187,6 @@ int factory_process(factory_adapter *a,const uint8_t raw[CROWN_QUANTUM*CROWN_IN_
  if(ni!=CROWN_QUANTUM || no!=CROWN_QUANTUM) {
   report_frames("asr",ni,no,CROWN_QUANTUM);a->terminal=1;return -1;
  }
- apply_gain(a,out);
  ++a->quantum_index;
  return 0;
 }

@@ -1,0 +1,17 @@
+{
+  "platform": "crown",
+  "display_name": "Echo Show 8 (1st Gen, 2019) [crown]",
+  "known_fireos": {
+    "13054618500": "6.5.7.3"
+  },
+  "runtime": {
+    "vendor_modes": ["bundled"],
+    "library_search": ["system/lib", "vendor/lib"]
+  },
+  "required_data": [
+    {
+      "path": "assets/factory-config-transform.json",
+      "install_to": "lib/rootfs/factory/factory-config-transform.json"
+    }
+  ]
+}

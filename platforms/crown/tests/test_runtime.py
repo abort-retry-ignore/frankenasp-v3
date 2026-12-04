@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import hashlib
 import os
 import pathlib
 import struct
@@ -89,16 +90,13 @@ def expected_stream(n, lead):
     return stream[:320 * n]
 
 
-def q8(db):
-    q = 256
-    for _ in range(db):
-        q = (q * 287 + 128) // 256
-    return q
-
 
 SETTLED = 64 + 2 * 128
 good = descriptor()
-must(len(good) == 92, '92-byte ASP1 descriptor')
+# TECHO5 v1.6.63 Encode output for the Crown capture geometry.
+must(hashlib.sha256(good).hexdigest() ==
+     'f27df780af642d0ba34db69eb1d9cb3d1af09b8da44b94c67666a258c85392e4',
+     '92-byte Crown ASP1 descriptor matches the TECHO5 encoder')
 
 n = 400
 rc, out, err = case(good, [sequence_block(i) for i in range(n)], sequence=True)
@@ -120,18 +118,8 @@ rc, out, err = case(good, [sequence_block(i) for i in range(20)], sequence=True,
 must(rc == 0 and samples(out, 20) == expected_stream(20, 0), 'no reference: no delay')
 must('create=1 device=0 sync=0 speaker=0' in err and 'violation=0' in err, 'no reference: ASR only')
 
-rc, out, err = case(good, [level_block(1000)] * 4, env_extra={'CROWN_ASP_GAIN_DB': '12'})
-must(rc == 0, 'gain run')
-want = (1000 * q8(12)) >> 8
-got = samples(out, 4)[SETTLED:]
-must(all(v == want for v in got), f'12 dB gain below the limiter: {set(got)} != {want}')
-
-rc, out, err = case(good, [level_block(20000)] * 40, env_extra={'CROWN_ASP_GAIN_DB': '36'})
-got = samples(out, 40)[SETTLED:]
-must(rc == 0 and max(got) <= 29000 and min(got) > 0, 'limiter holds full-scale input under 29000')
-
 rc, out, err = case(good, [level_block(1000)] * 4)
-must(rc == 0 and all(v == 1000 for v in samples(out, 4)[SETTLED:]), 'default output unmodified')
+must(rc == 0 and all(v == 1000 for v in samples(out, 4)[SETTLED:]), 'factory output unmodified')
 
 for spec in (dict(rate=48000), dict(frames=128), dict(fmt=3), dict(shift=1),
              dict(stride=21), dict(ref=False), dict(bad_order=True), dict(buffer_count=2)):
@@ -153,6 +141,7 @@ for f, counts in before.items():
     rc, out, err = case(good, [sequence_block(0)], fault=f, sequence=True)
     must(rc != 0 and not out, f'{f} fails before READY')
     must(counts in err, f'{f} stops setup at the right call: {err.strip().splitlines()[-1]}')
+    must('violation=0' in err, f'{f} follows cleanup order')
     if f not in ('load', 'init'):
         must('deinit=1' in err, f'{f} deinitializes the factory')
 must('set_device failed' in case(good, fault='device')[2], 'set_device diagnostic')
@@ -172,6 +161,13 @@ for f, text in after.items():
     must(text in err, f'{f} diagnostic')
     must('destroy=2 deinit=1' in err, f'{f} releases both pipelines')
 
+rc, out, err = case(good, [sequence_block(i) for i in range(3)],
+                    fault='asr-process-late', sequence=True)
+must(rc != 0 and len(out) == 1 + 640 and out[0] == 0xa5,
+     'failure on third quantum of second exchange emits no partial result')
+must(samples(out, 1) == expected_stream(1, 2) and 'speaker=5 asr=5' in err and 'violation=0' in err,
+     'first exchange and ordering remain correct before the late failure')
+
 rc, out, err = case(good, [sequence_block(0)], fault='destroy', sequence=True)
 must(rc != 0 and out[:1] == b'\xa5' and 'destroy=2 deinit=1' in err, 'destroy failure is reported')
 
@@ -181,4 +177,4 @@ must(rc != 0 and out == b'\xa5', 'truncated PCM is terminal after READY')
 rc, out, err = case(good)
 must(rc == 0 and out == b'\xa5' and 'destroy=2 deinit=1 unload=1' in err, 'clean EOF right after READY')
 
-print('CROWN RUNTIME PASS: packetization, capture delay, reference interpolation, gain/limiter, geometry, setup and frame-count faults, cleanup')
+print('CROWN RUNTIME PASS: packetization, capture delay, reference interpolation, geometry, setup and frame-count faults, cleanup')

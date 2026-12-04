@@ -14,9 +14,9 @@ The difference was striking. [Read about the testing process and results](docs/a
 
 - `platforms/athena/` — Echo Show 8 (2nd generation): ARM32 Linux launcher and ARM32/Bionic factory ASP helper, build scripts, offline tests and fixtures. **Tested on a physical Echo Show 8 (2nd gen).**
 - `platforms/rook/` — Echo Spot (1st generation, 2017): ARM32 Linux launcher and ARM32/Bionic factory ASP helper, native tests and offline build scripts. **Tested on a physical Echo Spot (1st gen).**
-- `platforms/crown/` — Echo Show 8 (1st generation): ARM32 Linux launcher and ARM32/Bionic factory ASP helper for Fire OS 6.5.7.3, build and bundle scripts. **Contributed and tested on a physical Echo Show 8 (1st gen)**; see [the Crown guide](platforms/crown/README.md).
+- `platforms/crown/` — Echo Show 8 (1st generation): ARM32 Linux launcher and ARM32/Bionic factory ASP helper for Fire OS 6.5.7.3 and universal V4 release packaging. **Experimental integration for hardware testing.** See [the Crown guide](platforms/crown/README.md).
 
-Both implementations have been deployed and exercised with TECHO5 and the original factory DSP on real devices; validation is not limited to emulation or offline tests. See the platform guides for the firmware builds currently documented for [Athena](platforms/athena/README.md#supported-firmware) and [Rook](platforms/rook/README.md#supported-firmware). These are the only Echo models currently available to the maintainer. Other models have **not** been adapted or tested because the maintainer does not have access to their hardware; support for other models must not be assumed. Adding a model requires device-specific adaptation and on-device verification. Have an unused Echo collecting dust? You're always welcome to donate it to the maintainer for testing and experiments. :)
+Athena and Rook are the stable, hardware-qualified platforms. See their documented firmware profiles for [Athena](platforms/athena/README.md#supported-firmware) and [Rook](platforms/rook/README.md#supported-firmware). Crown uses one qualified factory firmware in offline testing. The integrated release package still needs hardware testing.
 
 ## Acoustic comparison
 
@@ -35,7 +35,7 @@ Production ARM32 launcher and Bionic child are built separately using `platforms
 
 **Vendor library files, firmware, calibration data and private runtime images are not distributed with this repository.**
 
-The desktop extractor and device installer share a platform-independent Go core in `internal/asp`; platform-specific native launchers and helpers remain under `platforms/`. Common tooling supports other Echo codenames and compatible factory firmware, while TECHO5 External ASP native helpers are currently implemented and hardware-tested only for Athena and Rook.
+The desktop extractor and device installer share a platform-independent Go core in `internal/asp`; platform-specific native launchers and helpers remain under `platforms/`. Common tooling supports other Echo codenames and compatible factory firmware, while TECHO5 External ASP native helpers are maintained per platform.
 
 Maintainer release procedures are documented in [RELEASING.md](docs/RELEASING.md).
 

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -51,6 +52,11 @@ func TestProductionLifecycleDisposable(t *testing.T) {
 	m.Out = io.Discard
 	defer m.Close()
 
+	const factoryConfig = "vendor/etc/audio-algorithms/asp.cfg"
+	const originalConfig = `{"Audio":{"Option":false}}`
+	const deployedConfig = `{"Audio":{"Option":true}}`
+	transform := fmt.Sprintf(`{"schema":"ASP1-FACTORY-ENABLE-BOOLEAN-V1","path":%q,"selector":["Audio","Option"],"before_sha256":%q,"after_sha256":%q}`,
+		factoryConfig, hashString(originalConfig), hashString(deployedConfig))
 	createPlan := func(variant byte) asp.AssetPlan {
 		t.Helper()
 		launcher, child := integrationARM32(false), integrationARM32(true)
@@ -60,7 +66,10 @@ func TestProductionLifecycleDisposable(t *testing.T) {
 			Runtime:   asp.ReleaseRuntime{VendorModes: []string{"bundled"}, LibrarySearch: []string{"system/lib", "vendor/lib"}},
 			Installer: integrationARM32(false), License: []byte("test license"),
 			Launcher: launcher, Child: child,
-			Data: []asp.ReleaseResource{{Path: "assets/channel-map", InstallTo: "lib/rootfs/factory/channel-map", Bytes: []byte{'o', 'p', 'a', 'q', 'u', 'e', variant}}},
+			Data: []asp.ReleaseResource{
+				{Path: "assets/channel-map", InstallTo: "lib/rootfs/factory/channel-map", Bytes: []byte{'o', 'p', 'a', 'q', 'u', 'e', variant}},
+				{Path: "assets/factory-config-transform.json", InstallTo: "lib/rootfs/factory/factory-config-transform.json", Bytes: []byte(transform)},
+			},
 		}
 		release, err := asp.PackV4(p)
 		if err != nil {
@@ -87,8 +96,9 @@ func TestProductionLifecycleDisposable(t *testing.T) {
 	}
 	first, changed := createPlan(1), createPlan(2)
 	items := map[string][]byte{
-		"system/bin/linker":                         integrationARM32(false),
-		"system/lib/libasp.so":                      []byte("synthetic factory, not a public asset"),
+		factoryConfig:          []byte(originalConfig),
+		"system/bin/linker":    integrationARM32(false),
+		"system/lib/libasp.so": []byte("synthetic factory, not a public asset"),
 		"vendor/etc/audio-algorithms/nested/eq.cfg": []byte("factory config"),
 	}
 	cacheRoot := filepath.Join(t.TempDir(), "cache")
@@ -107,7 +117,11 @@ func TestProductionLifecycleDisposable(t *testing.T) {
 	items = selected.Items
 	check := func(plan asp.AssetPlan, matching bool) {
 		t.Helper()
-		cmp, err := compareInstalledWithPlan(plan, items, "bundled", destination, []int{0, 7})
+		prepared, err := asp.PrepareFactoryDeployment(plan, items, "bundled")
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmp, err := compareInstalledWithPlan(plan, prepared, "bundled", destination, []int{0, 7})
 		if err != nil || cmp.Matching != matching {
 			t.Fatalf("check matching=%v: %+v %v", matching, cmp, err)
 		}
@@ -129,6 +143,15 @@ func TestProductionLifecycleDisposable(t *testing.T) {
 	}
 	if len(knownGenerations()) != 0 || len(backupArchives()) != 0 || installedVersion()["installed"] != true {
 		t.Fatal("fresh install created wrong generation/status/backup")
+	}
+	if got := readFile(destination, "lib/rootfs/"+factoryConfig); string(got) != deployedConfig {
+		t.Fatalf("deployment config = %q", got)
+	}
+	if got := readFile(selected.Path, "files/"+factoryConfig); string(got) != originalConfig || string(items[factoryConfig]) != originalConfig {
+		t.Fatal("original cache changed during factory transformation")
+	}
+	if _, err := selectFirmwareCache(cacheRoot, first.Platform, ""); err != nil {
+		t.Fatalf("factory cache inventory changed: %v", err)
 	}
 	check(first, true)
 	for _, absent := range []string{"lib/rootfs/proc/idme/miccal.2", "lib/rootfs/proc/idme/miccal.1"} {

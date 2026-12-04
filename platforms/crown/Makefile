@@ -10,7 +10,10 @@ build:
 	mkdir -p build
 build/runtime_mock: $(RUNTIME) $(MOCK) $(HEADERS) | build
 	$(CC) $(CFLAGS) -DASP_TEST_ONLY -o $@ $(RUNTIME) $(MOCK)
-test: all
+build/test_fd_policy: tests/test_fd_policy.c launcher/fd_policy.c launcher/fd_policy.h | build
+	$(CC) $(CFLAGS) -o $@ tests/test_fd_policy.c launcher/fd_policy.c
+test: all build/test_fd_policy
+	./build/test_fd_policy
 	python3 tests/test_runtime.py build/runtime_mock
 asan: | build
 	$(CC) $(SAN) -fsanitize=address -o build/runtime_mock_asan $(RUNTIME) $(MOCK)
@@ -20,4 +23,4 @@ ubsan: | build
 	python3 tests/test_runtime.py build/runtime_mock_ubsan
 sanitize: asan ubsan
 clean:
-	rm -f build/runtime_mock build/runtime_mock_asan build/runtime_mock_ubsan
+	rm -f build/test_fd_policy build/runtime_mock build/runtime_mock_asan build/runtime_mock_ubsan

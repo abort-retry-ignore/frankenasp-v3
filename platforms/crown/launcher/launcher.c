@@ -4,8 +4,6 @@
 #include <elf.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <limits.h>
-#include <linux/close_range.h>
 #include <sched.h>
 #include <signal.h>
 #include <stdint.h>
@@ -16,10 +14,10 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/resource.h>
-#include <sys/syscall.h>
 #include <sys/sysmacros.h>
 #include <unistd.h>
 #include "alias_policy.h"
+#include "fd_policy.h"
 
 #if !defined(__linux__) || !defined(__arm__) || defined(__aarch64__)
 #error "Build this launcher for native Linux ARM32, never Bionic or ARM64"
@@ -150,35 +148,6 @@ static int profile_mode(int etc) {
     return a;
 }
 
-static char gain_env[32];
-
-static void gain_override(int etc)
-{
-    int fd = openat(etc, "gain_db", O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
-    if (fd < 0) {
-        if (errno == ENOENT)
-            return;
-        fail("open gain override");
-    }
-    struct stat st = checked(fd, 0, 0, 0);
-    char text[8];
-    require(st.st_size > 0 && (uint64_t)st.st_size < sizeof text, "gain override size");
-    read_at(fd, text, (size_t)st.st_size, 0);
-    if (close(fd) < 0)
-        fail("close gain override");
-    off_t digits = st.st_size;
-    if (text[digits - 1] == '\n')
-        --digits;
-    require(digits >= 1 && digits <= 2, "gain override digits");
-    int db = 0;
-    for (off_t i = 0; i < digits; ++i) {
-        require(text[i] >= '0' && text[i] <= '9', "gain override digits");
-        db = db * 10 + (text[i] - '0');
-    }
-    require(db <= 36, "gain override range");
-    snprintf(gain_env, sizeof gain_env, "CROWN_ASP_GAIN_DB=%d", db);
-}
-
 static void link_is(int parent, const char *name, const char *destination)
 {
     char buffer[160];
@@ -238,11 +207,14 @@ static void factory_sanity(int vendor, int system)
     elf32_arm(asp, 1);
     int etc = component(vendor, "etc", 1, 0, 0);
     int configs = component(etc, "audio-algorithms", 1, 0, 0);
-    const char *names[] = {"AFE.cfg", "coefs_FBF.cfg"};
+    const char *names[] = {
+        "asp.cfg", "AFE.cfg", "coefs_FBF.cfg",
+        "coefs_FBFV2_LowLatency_8beams.cfg", "EdgeflowModelConfig.json", "vad_lite.tflite"
+    };
     for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i) {
         int fd = component(configs, names[i], 0, 0, 0);
         struct stat st = checked(fd, 0, 0, 0);
-        require(st.st_size > 0, "nonempty vendor config");
+        require(st.st_size > 0, "nonempty factory audio resource");
         if (close(fd) < 0)
             fail("close vendor config");
     }
@@ -271,7 +243,6 @@ int main(int argc, char **argv)
     int root = component(lib, "rootfs", 1, 1, 0);
     int etc = component(DEPLOY_FD, "etc", 1, 1, 0);
     int live = profile_mode(etc);
-    gain_override(etc);
     require(!live, "crown requires matched bundled system/vendor");
     proc_layout(root);
 
@@ -390,20 +361,12 @@ int main(int argc, char **argv)
         signal(SIGTERM, SIG_DFL) == SIG_ERR || signal(SIGINT, SIG_DFL) == SIG_ERR)
         fail("child signals");
 
-    if (syscall(SYS_close_range, 3u, UINT_MAX, CLOSE_RANGE_CLOEXEC) < 0) {
-        if (errno != ENOSYS) fail("close_range CLOEXEC");
-        struct rlimit limit;
-        if (getrlimit(RLIMIT_NOFILE, &limit) < 0 ||
-            limit.rlim_cur > 65536) fail("bounded FD audit");
-        for (unsigned int fd = 3; fd < (unsigned int)limit.rlim_cur; ++fd)
-            if (fcntl((int)fd, F_SETFD, FD_CLOEXEC) < 0 && errno != EBADF)
-                fail("fallback FD CLOEXEC");
-    }
+    if (asp_mark_child_fds() < 0)
+        fail("mark inherited descriptors CLOEXEC");
     char *const child_argv[] = {CHILD, NULL};
     char *const child_env[] = {
         "LANG=C", "LC_ALL=C", "PATH=/system/bin",
         "LD_LIBRARY_PATH=/system/lib:/vendor/lib",
-        gain_env[0] ? gain_env : NULL,
         NULL
     };
     execveat(child, "", child_argv, child_env, AT_EMPTY_PATH);
