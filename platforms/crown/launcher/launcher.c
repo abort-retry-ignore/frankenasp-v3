@@ -150,6 +150,31 @@ static int profile_mode(int etc) {
     return a;
 }
 
+static char gain_env[32];
+
+static void gain_override(int etc)
+{
+    int fd = openat(etc, "gain_db", O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) {
+        if (errno == ENOENT)
+            return;
+        fail("open gain override");
+    }
+    struct stat st = checked(fd, 0, 0, 0);
+    char text[8];
+    require(st.st_size > 0 && (uint64_t)st.st_size < sizeof text, "gain override size");
+    read_at(fd, text, (size_t)st.st_size, 0);
+    if (close(fd) < 0)
+        fail("close gain override");
+    int db = 0, digits = 0;
+    for (off_t i = 0; i < st.st_size && text[i] != '\n'; ++i) {
+        require(text[i] >= '0' && text[i] <= '9' && ++digits <= 2, "gain override digits");
+        db = db * 10 + (text[i] - '0');
+    }
+    require(digits && db <= 36, "gain override range");
+    snprintf(gain_env, sizeof gain_env, "CROWN_ASP_GAIN_DB=%d", db);
+}
+
 static void link_is(int parent, const char *name, const char *destination)
 {
     char buffer[160];
@@ -225,6 +250,8 @@ int main(int argc, char **argv)
 {
     (void)argv;
     require(argc == 1 && getuid() == 0 && geteuid() == 0, "root/no CLI");
+    if (setpriority(PRIO_PROCESS, 0, -10) < 0)
+        fail("raise processing priority");
     umask(077);
     (void)checked(3, 0, 0, 1);
     (void)checked(DEPLOY_FD, 1, 1, 0);
@@ -240,6 +267,7 @@ int main(int argc, char **argv)
     int root = component(lib, "rootfs", 1, 1, 0);
     int etc = component(DEPLOY_FD, "etc", 1, 1, 0);
     int live = profile_mode(etc);
+    gain_override(etc);
     require(!live, "crown requires matched bundled system/vendor");
     proc_layout(root);
 
@@ -371,6 +399,7 @@ int main(int argc, char **argv)
     char *const child_env[] = {
         "LANG=C", "LC_ALL=C", "PATH=/system/bin",
         "LD_LIBRARY_PATH=/system/lib:/vendor/lib",
+        gain_env[0] ? gain_env : NULL,
         NULL
     };
     execveat(child, "", child_argv, child_env, AT_EMPTY_PATH);

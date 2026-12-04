@@ -25,7 +25,9 @@ The factory ASR aligns its echo reference by searching for an exact match betwee
 - delays the capture going to the ASR by 2 quanta (16 ms, `CROWN_ASP_LEAD`), so that the reference always leads; with no lead the ASR logs "Out of sync" and runs without echo cancellation;
 - requires `"Passthrough": true` for the Speaker pipeline in `asp.cfg`, otherwise the speaker EQ/limiter changes the reference and no match is found. `tools/make_bundle.sh` patches the bundled copy.
 
-TECHO5 hands the External ASP output to the voice pipeline after its own leveler, so the factory output reached STT about 20–30 dB quieter than the built-in path. The helper applies a fixed +28 dB gain with a peak limiter (`CROWN_ASP_GAIN_DB` overrides it in offline tests).
+The helper passes the factory output through unchanged. An optional gain with a peak limiter (0–36 dB) is read from `etc/gain_db` in the deployment directory; the launcher only accepts a root-owned, non-writable file with one or two digits and hands the value to the child as `CROWN_ASP_GAIN_DB`. With TECHO5 v1.6.61 and HA 2026.12 the unmodified output scored the same or better than +28 dB: wake word 8/8 in quiet and 8/8 over music (lowest peak 0.87 against 0.52 with gain), STT 15/16 against 13/15.
+
+Before READY the helper fails if `asp_set_device()` or `asp_set_ext_ref_sync_status()` returns an error. Every Speaker call must consume and produce 384 frames and every ASR call 128 frames; any other count ends the session with the counts in the diagnostic.
 
 ## Testing status
 

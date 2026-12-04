@@ -13,6 +13,18 @@ static void *library;
 
 static void report(const char *s) { (void)write(2,s,strlen(s)); }
 
+static void report_u32(uint32_t v) {
+ char t[11];
+ unsigned n=sizeof(t);
+ do {t[--n]=(char)('0'+v%10u);v/=10u;} while(v);
+ (void)write(2,t+n,sizeof(t)-n);
+}
+
+static void report_frames(const char *what,uint32_t in,uint32_t out,uint32_t want) {
+ report("crown: ");report(what);report(" frames consumed=");report_u32(in);
+ report(" produced=");report_u32(out);report(" expected=");report_u32(want);report("\n");
+}
+
 static int bind_one(const char *name,void *out) {
  void *address=dlsym(library,name);
  if(!address) {report("crown: missing export ");report(name);report("\n");return -1;}
@@ -83,14 +95,14 @@ int factory_open(factory_adapter *a,const factory_abi *v) {
  if(a->use_speaker) {
   a->speaker=a->abi.create(PIPE_SPEAKER,FMT_PCM16,2,48000,FMT_PCM16,2,48000);
   if(!a->speaker) {report("crown: speaker pipeline failed\n");goto failed;}
-  if(a->abi.set_device(a->speaker,DEVICE_OUT_SPEAKER)) report("crown: set_device failed\n");
+  if(a->abi.set_device(a->speaker,DEVICE_OUT_SPEAKER)) {report("crown: set_device failed\n");goto failed;}
  }
  a->asr=a->abi.create(PIPE_ASR,FMT_PCM24_PACKED,6,16000,FMT_PCM16,1,16000);
  if(!a->asr) {report("crown: asr pipeline failed\n");goto failed;}
  if(a->use_speaker) {
   const char *s=getenv("CROWN_ASP_REF_SYNC");
   int32_t status=s && s[0]>='0' && s[0]<='9' ? s[0]-'0' : 2;
-  if(status && a->abi.ref_sync(a->asr,status)) report("crown: ref sync status failed\n");
+  if(status && a->abi.ref_sync(a->asr,status)) {report("crown: ref sync status failed\n");goto failed;}
  }
  return 0;
 failed:
@@ -148,6 +160,9 @@ int factory_process(factory_adapter *a,const uint8_t raw[CROWN_QUANTUM*CROWN_IN_
   if(a->abi.process(a->speaker,a->ref48,&si,a->spk_out,&so,0,zero)) {
    report("crown: speaker process failed\n");a->terminal=1;return -1;
   }
+  if(si!=CROWN_SPK_FRAMES || so!=CROWN_SPK_FRAMES) {
+   report_frames("speaker",si,so,CROWN_SPK_FRAMES);a->terminal=1;return -1;
+  }
  }
  static uint8_t in[CROWN_QUANTUM*CROWN_IN_STRIDE] __attribute__((aligned(16)));
  if(a->lead) {
@@ -161,8 +176,11 @@ int factory_process(factory_adapter *a,const uint8_t raw[CROWN_QUANTUM*CROWN_IN_
  }
  uint32_t ni=CROWN_QUANTUM,no=CROWN_QUANTUM;
  int rc=a->abi.process(a->asr,in,&ni,out,&no,0,ts);
- if(rc || no!=CROWN_QUANTUM) {
+ if(rc) {
   report("crown: asr process failed\n");a->terminal=1;return -1;
+ }
+ if(ni!=CROWN_QUANTUM || no!=CROWN_QUANTUM) {
+  report_frames("asr",ni,no,CROWN_QUANTUM);a->terminal=1;return -1;
  }
  apply_gain(a,out);
  ++a->quantum_index;
