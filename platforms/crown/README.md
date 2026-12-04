@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | **6.5.7.3** (NS6573/7595) | **0013054618500** | `37c9248416873022ad210c50638525edb8f0a77ee942ced30f957bd74b881d18` |
 
-Use the full [Amazon OTA for NS6573/7595](https://ftvdb.com/echo/firmware/com.amazon.crown.android.os/1a4052cd175c41b7d76cb360cbef1ddc-13054618500-fire-os-6-5-7-3-ns6573-7595-2026-07-03/). Its SHA-256 is `fd82b72df84469ad9e2d0621b60cba740dfd20c93a4478fce33cb5920850d4f0`. The universal extractor reads the OTA and prepares the matched system/vendor cache locally. Release assets contain project code and the configuration rule.
+Use a local copy of the full Amazon OTA for NS6573/7595. Its SHA-256 is `fd82b72df84469ad9e2d0621b60cba740dfd20c93a4478fce33cb5920850d4f0`. The universal extractor reads the OTA and prepares the matched system/vendor cache locally. Release assets contain project code and the configuration rule.
 
 ## How it works
 
@@ -38,7 +38,7 @@ Before loading the factory library, the child checks the hashes of `libasp.so` a
 ## Hardware test
 
 1. Download both archives and `SHA256SUMS` from the [Crown pre-release](https://github.com/dmit2k/frankenasp-v3/releases/tag/crown/v3.6-test1). Run `sha256sum -c SHA256SUMS` and unpack the Linux amd64 extractor. Use TECHO5 v1.6.63 or a later compatible build with Crown software reference.
-2. On Linux amd64, download the matched full OTA above. Extract it and transfer the private cache plus the Crown installer. Use the archive's actual filename for `RELEASE` and your device's SSH host for `ECHO_HOST`.
+2. On Linux amd64, set `OTA` to your local copy of the matching full OTA. Extract it and transfer the private cache plus the Crown installer. Use the archive's actual filename for `RELEASE` and your device's SSH host for `ECHO_HOST`.
 
    ```sh
    "$EX" extract --platform crown --ota "$OTA"
