@@ -33,34 +33,11 @@ Before loading the factory library, the child checks the hashes of `libasp.so` a
 
 - Crown mock tests cover descriptor decoding, packetization, interpolation, timestamps, frame counts, and cleanup under native execution, ASAN and UBSAN. A Linux test exercises the procfs descriptor fallback with an inherited FD above the lowered soft limit.
 - ARM32/Bionic QEMU testing uses the matched Amazon runtime and synthetic input, with the real Speaker and ASR pipelines. Hardware checks for software reference, latency under load, mute/reopen and recovery are pending for this package.
-- The PR author previously measured AEC and wake word on Crown using the development helper. See [PR #4](https://github.com/dmit2k/frankenasp-v3/pull/4).
+- Crown support was contributed by [njoythegame](https://github.com/njoythegame), who previously measured AEC and wake word on Crown using the development helper. See [PR #4](https://github.com/dmit2k/frankenasp-v3/pull/4).
 
-## Hardware test
+## Installation
 
-1. Download both archives and `SHA256SUMS` from the [Crown pre-release](https://github.com/dmit2k/frankenasp-v3/releases/tag/crown/v3.6-test1). Run `sha256sum -c SHA256SUMS` and unpack the Linux amd64 extractor. Use TECHO5 v1.6.63 or a later compatible build with Crown software reference.
-2. On Linux amd64, set `OTA` to your local copy of the matching full OTA. Extract it and transfer the private cache plus the Crown installer. Use the archive's actual filename for `RELEASE` and your device's SSH host for `ECHO_HOST`.
-
-   ```sh
-   "$EX" extract --platform crown --ota "$OTA"
-   "$EX" verify --platform crown --firmware 13054618500
-   "$EX" deploy-all --host "root@$ECHO_HOST" --asp-release "$RELEASE" --firmware 13054618500
-   ```
-
-3. Disable External ASP in TECHO5. In a root shell on the Echo, use `update` in place of `install` if an existing managed runtime is present.
-
-   ```sh
-   cd /data/techo5-linux/asp-installer-v3
-   ./asp-installer status
-   ./asp-installer install --firmware 13054618500 --yes
-   ./asp-installer check --firmware 13054618500
-   ```
-
-4. Enable External ASP and confirm it becomes active after a cold start. Compare wake word and STT in quiet and during the same music playback before and after switching between Built-in and External. Keep playback volume, speech position, wake-word model and STT settings fixed. Include stop/resume and mute/unmute.
-5. Keep music playing while loading the dashboard. Record time spent in Built-in and External, XRUN count, and maximum and p95/p99 IPC latency for two- and three-quantum exchanges if available. If you reproduce a fallback, record the reason, how long it stays in Built-in, and whether External returns without intervention.
-6. Disable External ASP again and repeat `update --firmware 13054618500 --yes` followed by `check --firmware 13054618500`. A matching update should leave the generation in place. If `status` shows an existing prior generation, exercise `rollback --generation NAME --yes`, confirm the restored generation in `status`, then update to Crown again if continuing the test.
-7. Report the package version, TECHO5 version, kernel, selected and active audio modes, four miccal slot IDs, the startup and switching logs, and the short result matrix. Keep factory files, calibration bytes and private audio local.
-
-See [desktop extraction](../../docs/ASP-EXTRACTOR.md) and [installer commands](../../docs/ASP-INSTALL.md) for parameters and rollback details.
+Use the matching Crown release package and the corresponding universal installer/extractor. Follow the [desktop extraction and deployment guide](../../docs/ASP-EXTRACTOR.md) or the [on-device installation guide](../../docs/ASP-INSTALL.md). Use a TECHO5 build with Crown software reference support (v1.6.63 or a later compatible version). Hardware qualification of the integrated package is pending.
 
 ## Building
 

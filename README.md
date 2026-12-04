@@ -18,6 +18,8 @@ The difference was striking. [Read about the testing process and results](docs/a
 
 Athena and Rook are the stable, hardware-qualified platforms. See their documented firmware profiles for [Athena](platforms/athena/README.md#supported-firmware) and [Rook](platforms/rook/README.md#supported-firmware). Crown uses one qualified factory firmware in offline testing. The integrated release package still needs hardware testing.
 
+Adding a model requires device-specific adaptation and on-device verification. Have an unused Echo collecting dust? You're always welcome to donate it to the maintainer for testing and experiments. :)
+
 ## Acoustic comparison
 
 [Echo Show 8 Gen 2 (Athena): controlled wake-word performance comparison](docs/athena-acoustic-comparison-20261025.md) — measured results for native TECHO5 versus Amazon factory ASP processing, including mono/stereo music playback, quiet and normal speech, spatial interference, and the test-room diagram.
