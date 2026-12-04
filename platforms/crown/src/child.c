@@ -1,6 +1,12 @@
 #include "io.h"
 #include "runtime.h"
+#ifdef ASP_BIONIC
 #include "bionic_compat.h"
+#else
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#endif
 
 static void diagnostic(const char *s) { (void)asp_write_exact(2,(const uint8_t*)s,strlen(s)); }
 

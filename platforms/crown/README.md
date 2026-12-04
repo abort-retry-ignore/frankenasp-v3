@@ -31,6 +31,8 @@ Before READY the helper fails if `asp_set_device()` or `asp_set_ext_ref_sync_sta
 
 ## Testing status
 
+- Host tests: `make test` builds the helper against `tests/mock_vendor.c`, a mock of the factory ABI, and runs `tests/test_runtime.py`; `make sanitize` repeats them under ASAN and UBSAN. They cover the ASP1 descriptor and geometry checks, 320-to-128 packetization with the one-time 64-sample pad, the capture delay (0, 2 and 5 quanta), the 16→48 kHz reference interpolation, timestamps, the gain and limiter, every setup failure before READY, frame-count and process failures after READY, and cleanup.
+
 - Offline (qemu-arm with the extracted factory runtime): with the reference synchronized, the AEC_V2 stage runs; white-noise echo drops 34 dB, versus 27 dB with no reference.
 - Simulated wake-word test (14 real "Gina" recordings over music, echo path measured on the device, microWakeWord model): factory ASP 14/14 down to −25 dB speech-to-echo; WebRTC AEC3 and the raw microphone 0–4/14 from −10 dB down.
 - Physical Echo Show 8 (1st gen), TECHO5 v1.6.54, music at volume 0.43:

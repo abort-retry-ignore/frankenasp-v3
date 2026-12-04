@@ -1,5 +1,13 @@
 #include "factory.h"
+#include "io.h"
+#ifdef ASP_BIONIC
 #include "bionic_compat.h"
+#else
+#include <dlfcn.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#endif
 
 #define FACTORY_PATH "/system/lib/libasp.so"
 #define CONFIG_DIR "/vendor/etc/audio-algorithms/asp.cfg"
@@ -9,21 +17,22 @@
 #define FMT_PCM24_PACKED 6u
 #define DEVICE_OUT_SPEAKER 2u
 
-static void *library;
-
-static void report(const char *s) { (void)write(2,s,strlen(s)); }
+static void report(const char *s) { (void)asp_write_exact(2,(const uint8_t*)s,strlen(s)); }
 
 static void report_u32(uint32_t v) {
  char t[11];
  unsigned n=sizeof(t);
  do {t[--n]=(char)('0'+v%10u);v/=10u;} while(v);
- (void)write(2,t+n,sizeof(t)-n);
+ (void)asp_write_exact(2,(const uint8_t*)t+n,sizeof(t)-n);
 }
 
 static void report_frames(const char *what,uint32_t in,uint32_t out,uint32_t want) {
  report("crown: ");report(what);report(" frames consumed=");report_u32(in);
  report(" produced=");report_u32(out);report(" expected=");report_u32(want);report("\n");
 }
+
+#ifndef ASP_TEST_ONLY
+static void *library;
 
 static int bind_one(const char *name,void *out) {
  void *address=dlsym(library,name);
@@ -53,6 +62,7 @@ int asp_vendor_load(factory_abi *v) {
 void asp_vendor_unload(void) {
  if(library) {(void)dlclose(library);library=NULL;}
 }
+#endif
 
 int factory_close(factory_adapter *a) {
  if(!a || a->closed) return 0;

@@ -1,5 +1,9 @@
 #include "runtime.h"
+#ifdef ASP_BIONIC
 #include "bionic_compat.h"
+#else
+#include <string.h>
+#endif
 
 int asp_admit(const asp_descriptor *d,asp_runtime *r) {
  if(!d || !r || d->buffer_count!=1 || d->channel_count!=6 || d->input_bytes!=5760) return -1;
