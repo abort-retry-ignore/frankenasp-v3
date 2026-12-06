@@ -15,6 +15,7 @@ The difference was striking. [Read about the testing process and results](docs/a
 - `platforms/athena/` — Echo Show 8 (2nd generation): ARM32 Linux launcher and ARM32/Bionic factory ASP helper, build scripts, offline tests and fixtures. **Tested on a physical Echo Show 8 (2nd gen).**
 - `platforms/rook/` — Echo Spot (1st generation, 2017): ARM32 Linux launcher and ARM32/Bionic factory ASP helper, native tests and offline build scripts. **Tested on a physical Echo Spot (1st gen).**
 - `platforms/crown/` — Echo Show 8 (1st generation): ARM32 Linux launcher and ARM32/Bionic factory ASP helper for Fire OS 6.5.7.3 and universal V4 release packaging. **Experimental integration for hardware testing.** See [the Crown guide](platforms/crown/README.md).
+- `platforms/biscuit/` — Echo Dot (2nd generation): the Crown helper and launcher adapted to the Dot's nine-channel capture, for Fire OS 6.5.7.4.1. **Experimental, offline-tested only.** See [the Biscuit guide](platforms/biscuit/README.md).
 
 Athena and Rook are the stable, hardware-qualified platforms. See their documented firmware profiles for [Athena](platforms/athena/README.md#supported-firmware) and [Rook](platforms/rook/README.md#supported-firmware). Crown uses one qualified factory firmware in offline testing. The integrated release package still needs hardware testing.
 
