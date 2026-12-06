@@ -37,26 +37,4 @@ The helper uses the factory ASR and Speaker pipelines with four microphone chann
 
 Hardware validation covered one Crown device; it is not an exhaustive compatibility or long-duration stability claim. See [PR #4](https://github.com/dmit2k/frankenasp-v3/pull/4) for the contributor's detailed measurements and hardware report.
 
-## Building and tests
-
-Run from `platforms/crown/`:
-
-```sh
-make test
-make sanitize
-```
-
-For ARM32 target builds, provide the appropriate toolchains and an owner-supplied compatible factory runtime. Keep both output directories outside the source checkout:
-
-```sh
-OUT_DIR=/path/to/child-build BIONIC_ROOT=/path/to/factory-runtime ./build_bionic.sh
-OUT_DIR=/path/to/launcher-build ./build_launcher.sh
-```
-
-Use the [universal release packager](../../docs/RELEASING.md) with Crown's `release-contract.json` and the required platform-owned configuration transformation resource:
-
-```sh
---data assets/factory-config-transform.json=lib/rootfs/factory/factory-config-transform.json:platforms/crown/factory-config-transform.json
-```
-
-The resource path above is relative to the repository root.
+For source builds and tests, see the [developer and release guide](../../docs/RELEASING.md#native-platform-builds-and-tests).

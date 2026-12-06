@@ -1,6 +1,6 @@
-# FrankenASP release maintenance
+# FrankenASP development and release maintenance
 
-This document is for maintainers. Installation and owner-private factory extraction are documented in [ASP-INSTALL.md](ASP-INSTALL.md) and [ASP-EXTRACTOR.md](ASP-EXTRACTOR.md).
+This document is for developers, contributors and maintainers. Installation and owner-private factory extraction are documented in [ASP-INSTALL.md](ASP-INSTALL.md) and [ASP-EXTRACTOR.md](ASP-EXTRACTOR.md).
 
 ## Version policy
 
@@ -10,6 +10,60 @@ The repository-root `VERSION` contains the major/minor release baseline, such as
 - An untagged or dirty checkout builds as `VERSION.YYMMDDHHMMSS` (UTC).
 - The complete version appears in all archive filenames; the factory Amazon build is unrelated.
 - `common-tools/asp-installer/resolve-version.sh` and `version_test.sh` implement and verify this. Use `SOURCE_DATE_EPOCH` where identical build stamps are required across platforms.
+
+## Native platform builds and tests
+
+Native launchers and Bionic children are built separately using each platform's scripts. Use a Linux build host with the required ARM32 toolchain, GNU binutils, Python 3 and an owner-supplied compatible factory runtime containing `system/lib/libc.so` and `system/lib/libdl.so`. Keep output directories and all factory inputs outside the source checkout. Never commit or distribute proprietary runtime files, firmware or calibration data.
+
+### Host tests
+
+From the repository root:
+
+```sh
+make -C platforms/athena test
+make -C platforms/athena asan
+make -C platforms/athena ubsan
+
+make -C platforms/rook test
+make -C platforms/rook asan
+make -C platforms/rook ubsan
+
+make -C platforms/crown test
+make -C platforms/crown sanitize
+```
+
+Crown's `sanitize` target runs ASAN and UBSAN. Native test success does not establish hardware or acoustic compatibility.
+
+### Athena and Rook
+
+Run from the selected platform directory (`platforms/athena/` or `platforms/rook/`), substituting the appropriate toolchain and factory runtime for that platform:
+
+```sh
+OUT_DIR=/path/to/child-build \
+BIONIC_CC=/path/to/arm32-bionic-compiler \
+BIONIC_LD=/path/to/arm32-linker \
+BIONIC_ROOT=/path/to/factory-runtime ./build_bionic.sh
+
+OUT_DIR=/path/to/launcher-build \
+ARM32_CC=/path/to/arm32-linux-compiler \
+ARM32_SYSROOT=/path/to/arm32-linux-sysroot \
+ARM32_BINUTILS=/path/to/arm32-binutils ./build_launcher.sh
+```
+
+For Rook, `BIONIC_BINUTILS` can override the default binutils directory. The launcher sysroot and binutils overrides are optional when the compiler already resolves its Linux headers, libraries and tools.
+
+### Crown
+
+Run from `platforms/crown/`:
+
+```sh
+OUT_DIR=/path/to/child-build BIONIC_ROOT=/path/to/factory-runtime ./build_bionic.sh
+OUT_DIR=/path/to/launcher-build ./build_launcher.sh
+```
+
+Crown defaults to `arm-linux-gnueabihf-gcc` and `arm-linux-gnueabihf-ld` (override via `BIONIC_CC`, `BIONIC_LD` and `ARM32_CC` as needed). The scripts also require `arm-linux-gnueabihf-readelf` on PATH.
+
+Each platform produces `asp1-child` and `asp1-launcher-arm32` in the respective output directories. The scripts build and validate the binaries without installing them on the Echo. Use the universal packager below with the appropriate platform contract and required resources.
 
 ## One Go module and universal V4 packaging
 
@@ -44,7 +98,11 @@ The universal packager accepts **one platform codename at a time** plus an alrea
 ./asp-release --validate ./RELEASE-OUTPUT/frankenasp-vVERSION-CODENAME-arm32.tar.gz
 ```
 
-`--data` is repeatable. Omit it when no optional resource is required. `--contract` supplies the platform's `runtime.vendor_modes` and ordered `runtime.library_search`; for the two historical codenames, the embedded descriptors also supply their release defaults. The compatibility wrapper `common-tools/asp-installer/build-release.sh PLATFORM LAUNCHER CHILD OUT_DIR [CHANNEL_MAP]` accepts the previous four/five positional arguments and packages **V4**. The existing Athena V1 channel map remains mandatory through Athena's descriptor. The current Rook helper does not consume a map, even if a V4 resource is declared.
+`--data` is repeatable. Omit it when no optional resource is required. `--contract` supplies the platform's `runtime.vendor_modes` and ordered `runtime.library_search`; for the two historical codenames, the embedded descriptors also supply their release defaults. The compatibility wrapper `common-tools/asp-installer/build-release.sh PLATFORM LAUNCHER CHILD OUT_DIR [CHANNEL_MAP]` accepts the previous four/five positional arguments and packages **V4**. The existing Athena V1 channel map remains mandatory through Athena's descriptor. The current Rook helper does not consume a map, even if a V4 resource is declared. Crown requires its platform-owned factory configuration transformation rule. Supply the following `--data` argument from the repository root:
+
+```sh
+--data assets/factory-config-transform.json=lib/rootfs/factory/factory-config-transform.json:platforms/crown/factory-config-transform.json
+```
 
 The V4 schema is `ASP1-ASSETS-V4`, with exact `schema`, `platform`, `version`, `cache_schema` (`ASP1-EXTRACTED-CACHE-V2`), `arch` (`arm32`), `runtime.vendor_modes`, `runtime.library_search` and full `files` inventory. Each file has a role, canonical source path, positive byte size and SHA-256; runtime files also have a fixed/allowed installation destination. The entire release archive, including each file, filename, root, manifest and compressed tar framing, is revalidated by the **same parser** used by installer/extractor.
 

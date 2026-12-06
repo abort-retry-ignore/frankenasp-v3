@@ -26,23 +26,6 @@ Adding a model requires device-specific adaptation and on-device verification. H
 
 [Echo Show 8 Gen 2 (Athena): controlled wake-word performance comparison](docs/athena-acoustic-comparison-20261025.md) — measured results for native TECHO5 versus Amazon factory ASP processing, including mono/stereo music playback, quiet and normal speech, spatial interference, and the test-room diagram.
 
-## Build and test
-
-```sh
-cd platforms/athena
-make test
-make asan
-make ubsan
-```
-
-Production ARM32 launcher and Bionic child are built separately using `platforms/athena/build_launcher.sh` and `platforms/athena/build_bionic.sh`, with externally supplied cross-compilers and owner-provided Bionic link inputs. Each script requires `OUT_DIR` outside the platform source directory and builds without invoking or installing the binaries on a device.
-
-**Vendor library files, firmware, calibration data and private runtime images are not distributed with this repository.**
-
-The desktop extractor and device installer share a platform-independent Go core in `internal/asp`; platform-specific native launchers and helpers remain under `platforms/`. Common tooling supports other Echo codenames and compatible factory firmware, while TECHO5 External ASP native helpers are maintained per platform.
-
-Maintainer release procedures are documented in [RELEASING.md](docs/RELEASING.md).
-
 ## Install FrankenASP V3
 
 **Version 3.7 is the current recommended stable release.** Download the separate Athena, Rook, Crown or Linux x86_64 packages from [GitHub Releases](https://github.com/dmit2k/frankenasp-v3/releases).
@@ -53,6 +36,10 @@ There are **two ways to prepare and install FrankenASP V3**:
 - **Linux desktop + Echo (recommended):** Use `asp-extractor` on a Linux x86_64 computer for the resource-intensive full OTA or supported raw ext4 backup processing (including compatible TWRP partition backups). No OTA is needed when a compatible backup or verified cache is available. It can maintain a reusable **local library of verified factory firmware extracts across supported devices and firmware versions**, then deliver only the selected factory files and installer package to the Echo. Run `asp-installer` on the Echo to install or update the runtime. This avoids heavy extraction and storage demands on the device. See the [desktop extraction and deployment guide](docs/ASP-EXTRACTOR.md).
 
 Both workflows require a TECHO5 build containing External ASP V3 support ([upstream PR #407](https://github.com/HuskerMinion/techo5/pull/407), merged), root access to the supported Echo, and factory files obtained from an owner-provided firmware source. **FrankenASP release packages do not include proprietary Amazon firmware or factory binaries.** Neither workflow automatically enables External ASP in TECHO5; select it manually after verifying the installed runtime.
+
+## For developers
+
+Source builds, tests, platform-specific packaging and release procedures are documented in the [developer and release guide](docs/RELEASING.md). The desktop extractor and on-device installer share a platform-independent Go core; native helpers remain platform-specific.
 
 ## Built on TECHO5 — with genuine gratitude
 
