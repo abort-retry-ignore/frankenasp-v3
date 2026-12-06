@@ -2,7 +2,7 @@
 
 **Experimental FrankenASP V3 platform** for the **Echo Dot (2nd generation)** (`biscuit`, model RS03QR, MT8163) running TECHO5 Dot. Derived from the Crown platform: same helper structure, launcher and release packaging, with the Dot's nine-channel capture.
 
-Offline only so far: everything below was run on a PC (qemu-arm, the factory libraries from the owner's OTA, the unit's own microphone calibration). **Not yet run on a Dot under TECHO5.**
+Tested offline (qemu-arm, the factory libraries from the owner's OTA, the unit's own microphone calibration) and on one Echo Dot 2 under TECHO5 Dot v1.0.92 ([Hardware testing](#hardware-testing-one-echo-dot-2-2026-12-06)). A controlled acoustic wake word comparison on the device is still pending.
 
 ## Supported firmware
 
@@ -77,7 +77,63 @@ no difference. The "one stream" column is how it runs on a device.
 or randomised, Pryon kept every accept (96 on Cronos and Dot 2 audio) at the same moment; scores moved by about one bit
 of quiet audio.
 
-Still to do on hardware: installation with the universal installer, activation and fallback, CPU load (the Speaker pipeline roughly doubles the work under qemu), wake words and STT during playback, mute/unmute.
+## Hardware testing (one Echo Dot 2, 2026-12-06)
+
+Unit: Echo Dot 2nd gen (RS03QR) running **TECHO5 Dot v1.0.92** (TECHO5 v1.6.65, kernel 3.18.19), factory files from
+its own Fire OS 8146 OTA. Release built from this branch, installed with the universal installer on the Echo.
+
+| Check | Result |
+| --- | --- |
+| Install from the OTA on the Echo (`install --ota`) | 36 s, 85 verified factory files, seven `miccal` aliases |
+| `update`, `rollback`, `update` again | Work; generations and backups kept, no incomplete operations |
+| Activation (External selected in Home Assistant) | READY 4.9 s after launch (TECHO5 allows 10 s); TECHO5 reports External active |
+| Output on the device vs the offline replay | Identical in the top 15 bits for every sample: 24.9 s in a quiet room, 45.3 s and 38.2 s with the Dot playing music (loopback −38 and −29 dBFS). Only the metadata bit differs |
+| Load | Helper 56 % of one A53 core at ≤ 1.05 GHz in a quiet room (MediaTek hotplug: 3 of 4 cores online), 37 % at 1.3 GHz; 7.8 MB resident. TECHO5's frame stats with External: 49.7 frames/s, mean 1.1 ms, worst 13 ms |
+| Latency under load | Three busy loops on all cores for 60 s: no exchange deadline missed, no fallback, no capture overrun |
+| Helper killed (SIGKILL) | TECHO5 falls back within 20 ms, relaunches after 10 s (its #841 retry), READY again |
+| Helper stalled 200 ms (SIGSTOP) | `PCM exchange: context deadline exceeded` at 70 ms, Built-in meanwhile, relaunch after 60 s |
+| Daemon restart | Session ended with the daemon (no orphan helper); relaunched 0.6 s after start, READY 4.9 s later |
+| Reboot | External launched 5 s after the daemon started; no fallback |
+| Mute and unmute | Helper keeps running. While muted TECHO5 zeroes the block before the helper sees it (`zeroNative`); a raw dump during mute is all zeros |
+| Echo reference | The Dot playing synthetic music at volume 0.4: the echo raised microphone 0 by 8 dB above the quiet room; the factory output did not rise (−0.8 dB). The same capture replayed with the loopback zeroed rose 2.5 dB. TECHO5's Built-in also stayed at its floor at this level, so this shows the reference working, not which canceller is better |
+| Long run | 12 hours, sampled every 5 minutes: results to follow |
+
+How the equivalence was measured: TECHO5 hands every listener (wake word, speech-to-text) the same published frame,
+and its baby monitor streams exactly those frames (16-bit, 16 kHz) over a websocket. That stream was recorded while
+`/run/techo5/rawdump` recorded the raw capture, with the helper relaunched inside the dump (Built-in, then External).
+The helper's first block is zero in the top 15 bits (the runtime's start), which places it in the raw dump; the raw
+dump is lined up with the stream by TECHO5's own frames before it (correlation 0.998, on a 320-frame boundary). The
+same helper under qemu, from that block, with the unit's calibration and the deployed `asp.cfg`, gives the device's
+output. So the offline wake word results above are what the Echo computes from the same microphone signal.
+
+Notes from the hardware:
+
+- Fire OS's bionic linker logs `unsupported flags DT_FLAGS_1=0x8000001` (NOW | PIE) when it loads the child. Harmless.
+- The Dot's kernel has no `execveat` (Linux 3.19) and its ext4 has no `renameat2` flags: see Installation.
+
+Still pending: a controlled acoustic comparison on the device (wake words from an external speaker, with and without
+the Dot's own music, Built-in against External), and the louder own-music case, where offline the factory front end
+caught 33 of 92 words against TECHO5's 16.
+
+## Installation
+
+The OTA identifies itself as `biscuit_puffin`, so that is the release's platform identity (the installer refuses
+`biscuit`): `frankenasp-vVERSION-biscuit_puffin-arm32.tar.gz`, unpacked as `frankenasp-biscuit_puffin/`. Then as in
+the [on-device installation guide](../../docs/ASP-INSTALL.md), with External ASP set to Built-in first:
+
+```sh
+cd /data/techo5-linux/asp-installer-v3
+./asp-installer install --ota /data/techo5-linux/update-kindle-biscuit_puffin-NS65741_user_8146_0013222531716.bin --yes
+```
+
+Two things the Dot's Fire OS kernel (3.18.19) lacks:
+
+- `renameat2` flags on ext4: `/data` answers EINVAL to `RENAME_NOREPLACE` and `RENAME_EXCHANGE` (tmpfs takes both).
+  The installer now falls back (`internal/asp/rename.go`): a free-name check and a plain rename under its exclusive
+  lock, and for an exchange three renames, which is not atomic; External ASP is off during installer operations
+  anyway.
+- `execveat`: the launcher execs the child through `/proc/self/fd` when `execveat` answers ENOSYS, as `fexecve(3)`
+  does.
 
 ## Building
 
@@ -88,6 +144,16 @@ OUT_DIR=/path/to/child-build BIONIC_ROOT=/path/to/factory-runtime ./build_bionic
 OUT_DIR=/path/to/launcher-build ./build_launcher.sh
 ```
 
-`BIONIC_ROOT` is the extracted factory runtime with `system/` and `vendor/`. The packager must declare `nobinder.so` as a data asset installed to `lib/rootfs/factory/nobinder.so`, next to `factory-config-transform.json`.
+`BIONIC_ROOT` is the extracted factory runtime with `system/` and `vendor/`. The packager must declare `nobinder.so` as a data asset installed to `lib/rootfs/factory/nobinder.so`, next to `factory-config-transform.json`:
+
+```sh
+./asp-release --platform biscuit_puffin --version VERSION --contract ./platforms/biscuit/release-contract.json \
+  --installer ./asp-installer-armv7 --license ./LICENSE --launcher LAUNCHER --child CHILD --out-dir OUT \
+  --data assets/factory-config-transform.json=lib/rootfs/factory/factory-config-transform.json:platforms/biscuit/factory-config-transform.json \
+  --data assets/nobinder.so=lib/rootfs/factory/nobinder.so:NOBINDER
+```
+
+The launcher checks the factory files Biscuit's own `AFE.cfg` "ASR" pipeline loads (its filter bank, the FBFV2 beam
+sets and `vad_lite.tflite`); Crown's list names files Biscuit's firmware does not have.
 
 The Echo (2nd generation) `radar` has the same converters, seven microphones and two loopback channels (TECHO5's `device_dot.go`), so this helper may serve it with radar's own factory files and hashes. Untested.
