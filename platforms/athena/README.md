@@ -25,7 +25,7 @@ These additional factory caches have identical selected ASP libraries to the 757
 
 ## Implementation status
 
-The Athena implementation is included in **FrankenASP 3.6**. It provides the platform-specific components needed to use External ASP V3 with TECHO5. Compatible factory firmware must be supplied separately by the device owner; it is not distributed with FrankenASP.
+The Athena implementation is included in stable FrankenASP V3 releases. It provides the platform-specific components needed to use External ASP V3 with TECHO5. Compatible factory firmware must be supplied separately by the device owner; it is not distributed with FrankenASP.
 
 ## Testing status
 

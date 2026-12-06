@@ -1,6 +1,6 @@
 # FrankenASP V3 — desktop extraction and delivery
 
-`asp-extractor` prepares the original Amazon factory ASP dependencies **on a desktop** from an owner-provided full OTA or supported TECHO5 backup. It builds a verified local factory-file cache, then can transfer the selected cache and a FrankenASP installer release to an Echo. It does **not** install or activate the runtime on the Echo: that is the separate, manual `asp-installer` step.
+`asp-extractor` prepares the original Amazon factory ASP dependencies **on a desktop** from an owner-provided full OTA or supported raw ext4 backup (including compatible TECHO5 and TWRP partition backups). It builds a verified local factory-file cache, then can transfer the selected cache and a FrankenASP installer release to an Echo. It does **not** install or activate the runtime on the Echo: that is the separate, manual `asp-installer` step.
 
 **Supported host:** Linux x86_64 only. **Factory extraction** is independent of Echo codenames for supported source formats. **Hardware-qualified FrankenASP runtime packages** currently cover Echo Show 8 (2nd generation, `athena`), Echo Spot (1st generation, `rook`) and Echo Show 8 (1st generation, `crown`). The V4 runtime archive parser supports any valid Echo codename without generic source changes, but a working launcher/child and hardware verification remain platform responsibilities; no additional model is claimed production-ready. The tool includes no Amazon firmware or proprietary factory files; private extracted caches and bundles must **not** be published to GitHub Releases.
 
@@ -12,7 +12,7 @@ The `ASP libs` value in `asp-extractor list` and `asp-installer status` is the s
 
 ## How it works
 
-1. Accepts one **local full OTA ZIP**, an explicitly requested OTA URL, or a directory of supported raw TECHO5 backup images. When present, device identity is read from source metadata; the platform selector is optional, including for URL extraction.
+1. Accepts one **local full OTA ZIP**, an explicitly requested OTA URL, or a directory of supported raw ext4 backup images. When present, device identity is read from source metadata; the platform selector is optional, including for URL extraction.
 2. Extracts the factory audio files required for processing, **not** complete partition images. Factory extraction does not require a matching FrankenASP runtime release. File hashes and cache integrity are verified.
 3. Reuses a verified extraction for the same input when possible. Different OTA/backup sources with **identical factory files** share one cache directory regardless of optional platform, build or Fire OS labels; the original cache metadata is retained. Genuinely different factory contents receive a numbered `-variant-N` directory, including after an explicit refresh of an older, less-complete inventory from the **same source SHA**.
 4. Optionally lists/verifies the factory cache, creates a **private** combined bundle, or transfers selected factory files and a matching installer release over authenticated SSH.
@@ -62,7 +62,7 @@ OTA=./full-ota.zip
   --asp-release "$RELEASE" --firmware YOUR_AMAZON_BUILD
 ```
 
-For Athena, use the matching Athena release archive. The desktop cache location is optional; these commands use its default. If you extracted using `--cache-dir ./asp-installer-cache/`, run subsequent `list`, `verify` and `deploy-all` commands from the same working directory with that cache path (or specify its absolute equivalent).
+For Athena or Crown, use the corresponding release archive. The desktop cache location is optional; these commands use its default. If you extracted using `--cache-dir ./asp-installer-cache/`, run subsequent `list`, `verify` and `deploy-all` commands from the same working directory with that cache path (or specify its absolute equivalent).
 
 **Then on the Echo**, with External ASP disabled in TECHO5 settings:
 
@@ -77,16 +77,16 @@ The human-readable `status` shows generation/backup counts; use `./asp-installer
 
 If `external-asp/` already exists, use `update --firmware YOUR_AMAZON_BUILD --yes` instead of `install`. The `--firmware` selector is optional if **only one** compatible cache exists for this model, but is recommended when several builds are present. If multiple **different** sets share one build, pass their exact cache directory name instead. No complete OTA is transferred to the Echo by `deploy-all`.
 
-### Instead of an OTA: read a TECHO5 backup
+### Instead of an OTA: read a raw ext4 backup
 
-`--backup-dir` takes a directory containing **raw ext4 partition images** (not a tarball). Place the system image and, if available, the separate vendor image in the same directory. Files must have the `.img` extension; the tool identifies their roles from filesystem contents rather than device codenames or fixed filenames.
+`--backup-dir` takes a directory containing **raw ext4 partition images** (not a tarball). Compatible raw ext4 partition backups from TECHO5 or TWRP can be used without downloading an OTA. Place the system image and, if available, the separate vendor image in the same directory. Images must be regular files (not symlinks) with the `.img` extension; the tool identifies their roles from filesystem contents rather than device codenames or fixed filenames. Compressed or tar-based TWRP backups are not accepted directly.
 
 ```sh
 "$EX" extract --backup-dir /path/to/BACKUP_DIR
 "$EX" list
 ```
 
-The utility identifies the available supported filesystems. When source metadata identifies the device, an explicit `--platform` must agree. Images are read without mounting. Only extracted factory files are cached; original images and their paths are not stored. Whole-device dumps and image tarballs are not accepted.
+After extraction, use the same `deploy-all` and on-device installation commands as above, selecting the matching platform release and firmware from `list`. The utility identifies the available supported filesystems. When source metadata identifies the device, an explicit `--platform` must agree. Images are read without mounting. Only extracted factory files are cached; original images and their paths are not stored. Whole-device dumps and image tarballs are not accepted.
 
 ### Instead of a local file: explicitly download a full OTA
 
@@ -122,7 +122,7 @@ For `--ota-url`, `--platform` is optional. When supplied, it is checked against 
 | `--cache-dir DIR` | `$XDG_CACHE_HOME/frankenasp/asp-extractor/asp-installer-cache`, or `$HOME/.cache/frankenasp/asp-extractor/asp-installer-cache` when `XDG_CACHE_HOME` is unset | Desktop cache root. Accepts absolute or relative paths (relative to the current working directory); normalized internally to an absolute path. The filesystem root `/` is forbidden, and cache ownership, permission and integrity checks are unchanged. Nonabsolute `XDG_CACHE_HOME` is still an error. The flag never changes the **fixed** Echo target paths. |
 | `--ota FILE` | **Unset** | Local **full** OTA ZIP for `extract`; read in place, never copied or deleted. Exclusive with `--ota-url` and `--backup-dir`. |
 | `--ota-url URL` | **Unset** | Owner-specified full OTA HTTP(S) URL for `extract`; `--platform` optional. Download is retained by default. Exclusive with other sources. |
-| `--backup-dir DIR` | **Unset** | Directory holding supported raw TECHO5 backup images for `extract`; original images and source path are not stored. Exclusive with OTA sources. |
+| `--backup-dir DIR` | **Unset** | Directory holding supported raw ext4 backup images for `extract`; original images and source path are not stored. Exclusive with OTA sources. |
 | `--refresh-cache` | `false` | Reprocess explicit source on `extract` rather than using early source-identity reuse. If extracted file contents already match, they are still deduplicated; different contents can receive another variant. |
 | `--asp-release FILE` | **Unset** | Required by `create-bundle`, `deploy-asp`, `deploy-all`. Must point to a local matching `frankenasp-vVERSION-PLATFORM-arm32.tar.gz`; validates release platform, assets and cache compatibility. Not used by `extract`, `verify`, `list` or `deploy-cache`. |
 | `--output FILE` | **Unset** | Required by `create-bundle`. Must end in `.tar.gz`; output **cannot overwrite** an existing file. |

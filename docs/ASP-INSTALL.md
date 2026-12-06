@@ -9,8 +9,8 @@
 ## Prerequisites and installation boundary
 
 - Root shell on one of the supported Echo devices, running a TECHO5 build that includes External ASP V3 support ([upstream PR #407](https://github.com/HuskerMinion/techo5/pull/407), merged). Older TECHO5 versions may not include it.
-- The **matching** `frankenasp-vVERSION-PLATFORM-arm32.tar.gz` release archive. New `ASP1-ASSETS-V4` packages can describe any syntactically valid Echo codename; only Athena/Rook integrated release packages are hardware-qualified. The filename's release version is **not** an Amazon firmware build.
-- Either a complete compatible Amazon OTA ZIP selected by the owner or a verified, matching factory-extraction cache. Incremental/patch-only OTA packages are not supported.
+- The **matching** `frankenasp-vVERSION-PLATFORM-arm32.tar.gz` release archive. Select the archive for your hardware-qualified platform: Athena, Rook or Crown. The filename's release version is **not** an Amazon firmware build.
+- Either a complete compatible Amazon OTA selected by the owner or a verified, matching factory-extraction cache, which can also be prepared from a supported raw ext4 backup using the desktop extractor. Incremental/patch-only OTA packages are not supported.
 - Enough writable storage for extraction, an optional downloaded OTA and the required runtime staging/backup. See [Disk space and security](#disk-space-integrity-and-security).
 
 **Before `install`, `update`, `rollback`, or `uninstall`, select Built-in / disable External ASP in TECHO5.** The installer does not change the TECHO5 selector, its persistent configuration or the running `echod` service by default. Verify the operation, then re-enable External ASP yourself. The existence of `external-asp/` does **not** mean it is currently selected or active; use TECHO5's own ASP status for that.
@@ -70,7 +70,7 @@ cd asp-installer-v3
 ./asp-installer status
 ```
 
-For Athena, substitute the Athena release filename and extracted `frankenasp-athena` folder. The `install --ota` command **extracts and installs in one invocation**; a preliminary `inspect` is optional, not required. The full local OTA is read in place, not copied to `asp-installer-cache/`, and is not deleted by the installer. The operator manages that original file independently.
+For Athena or Crown, substitute the matching release filename and extracted `frankenasp-athena` or `frankenasp-crown` folder. The `install --ota` command **extracts and installs in one invocation**; a preliminary `inspect` is optional, not required. The full local OTA is read in place, not copied to `asp-installer-cache/`, and is not deleted by the installer. The operator manages that original file independently.
 
 **Alternative when the OTA is not on the Echo:** instead of `--ota`, provide your own approved download URL as `--ota-url "$OTA_URL"` in `install`; you must set `OTA_URL` to the actual complete firmware URL beforehand. In this case the installer downloads the OTA and, by default, retains it under its private cache; `--delete-downloaded-ota` opts out of retention for the new download. The installer does not authenticate the Amazon provenance of an arbitrary URL. If the cache already contains suitable files, no OTA is needed at all.
 
@@ -78,7 +78,7 @@ For Athena, substitute the Athena release filename and extracted `frankenasp-ath
 
 ## First installation after desktop extraction
 
-When `asp-extractor` has already transferred the installer **and** a verified factory cache with `deploy-all`, no original OTA is needed on the Echo. The desktop transfer does not activate anything. In a root shell on the Echo, with External ASP disabled:
+When `asp-extractor` has already transferred the installer **and** a verified factory cache (from a full OTA or supported raw ext4 backup) with `deploy-all`, no original OTA is needed on the Echo. The desktop transfer does not activate anything. In a root shell on the Echo, with External ASP disabled:
 
 ```sh
 cd /data/techo5-linux/asp-installer-v3
@@ -125,7 +125,7 @@ The underlying CLI uses standard Go command-specific flags: put options **after 
 | `--tmp-dir DIR` | Firmware-using commands | **Unset.** Deprecated alias for `--ota-search-dir`, not a temp path; also accepts normalized relative paths. Cannot be combined with `--ota-search-dir`. |
 | `--refresh-cache` | Firmware-using commands with `--ota` or `--ota-url` | `false`. Reprocesses the explicit source rather than accepting an early cache hit. Identical extracted factory files are still deduplicated; a different set is kept as a variant. Not permitted with cache-only selection. |
 | `--delete-downloaded-ota` | Commands with `--ota-url` | `false`. Requests cleanup of the newly downloaded OTA after the operation. Does not remove an earlier archived OTA or a user-supplied local file. Requires `--ota-url`. |
-| `--vendor-mode auto\|bundled\|live` | Firmware-using commands | `auto`. `auto` chooses live only if the validated launcher release declares it **and** all relevant live vendor bytes match the selected source on read-only `/vendor`; otherwise it uses bundled. Explicit `live` without capability or matching read-only evidence fails. Legacy Athena supports bundled/live; legacy Rook remains bundled-only. `check` uses installed mode when set to `auto`. |
+| `--vendor-mode auto\|bundled\|live` | Firmware-using commands | `auto`. `auto` chooses live only if the validated launcher release declares it **and** all relevant live vendor bytes match the selected source on read-only `/vendor`; otherwise it uses bundled. Explicit `live` without capability or matching read-only evidence fails. Athena supports bundled/live; Rook and Crown use bundled mode. `check` uses installed mode when set to `auto`. |
 | `--force-no-backup` | `update` only | `false`. Skip creation of the compressed archive backup; the previous runtime generation is still retained after an actual replacement. |
 | `--restart-techo5` | `install`, `update`, `rollback`, `uninstall` | `false`. Permits a **guarded** restart of a verified PID1-supervised TECHO5 daemon if necessary to release pinned runtime references. Not a general service restart switch. |
 | `--purge-backups` | `uninstall` only | `false`. Also remove installer-created backup archives; never purge factory extraction caches. |
