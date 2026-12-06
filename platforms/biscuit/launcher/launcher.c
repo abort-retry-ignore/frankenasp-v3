@@ -208,8 +208,10 @@ static void factory_sanity(int vendor, int system)
     int etc = component(vendor, "etc", 1, 0, 0);
     int configs = component(etc, "audio-algorithms", 1, 0, 0);
     const char *names[] = {
-        "asp.cfg", "AFE.cfg", "coefs_FBF.cfg",
-        "coefs_FBFV2_LowLatency_8beams.cfg", "EdgeflowModelConfig.json", "vad_lite.tflite"
+        /* What biscuit's AFE.cfg "ASR" pipeline loads: its filter bank, the FBFV2 beam sets and the VAD model. */
+        "asp.cfg", "AFE.cfg", "coefs_FilterBank_AnalysisSynthesis_768cvxGLow.cfg",
+        "coefs_FBFV2_LowLatency_8beams.cfg", "coefs_FBFV2_EVD_NF_MVDR_8beams.cfg",
+        "coefs_FBFV2_EVD_FF_MVDR_8beams.cfg", "vad_lite.tflite"
     };
     for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i) {
         int fd = component(configs, names[i], 0, 0, 0);
@@ -376,5 +378,12 @@ int main(int argc, char **argv)
         NULL
     };
     execveat(child, "", child_argv, child_env, AT_EMPTY_PATH);
+    if (errno == ENOSYS) {
+        /* No execveat before Linux 3.19 (the Echo Dot 2nd gen runs Fire OS's 3.18.19): exec the same pinned
+         * inode through procfs, as fexecve(3) does. */
+        char path[64];
+        snprintf(path, sizeof path, "/.realproc/self/fd/%d", child);
+        execve(path, child_argv, child_env);
+    }
     fail("exec original ARM32 Bionic child");
 }

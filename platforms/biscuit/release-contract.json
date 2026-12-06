@@ -1,5 +1,5 @@
 {
-  "platform": "biscuit",
+  "platform": "biscuit_puffin",
   "display_name": "Echo Dot (2nd Gen, 2016) [biscuit]",
   "known_fireos": {
     "13222531716": "6.5.7.4.1"
