@@ -6,7 +6,7 @@ External factory audio DSP helper for TECHO5, built per device platform.
 
 The Echo Show 8 (2nd generation) and Echo Spot (1st generation) are both appealing local voice satellites, with four microphones and capable audio hardware. But wake-word detection with TECHO5's open-source audio frontend can be disappointing, especially when an Echo is playing music. On the Show 8, stereo music playback makes the problem considerably more apparent.
 
-While researching Athena's original audio architecture, I designed and implemented **FrankenASP** specifically to compare TECHO5's open-source audio processing against Amazon's original factory Audio Signal Processor (ASP). FrankenASP runs the factory ASP in an external helper and feeds its processed audio into TECHO5's existing voice pipeline. It now enables controlled comparisons on either supported Echo model: **the same physical device, microphone array, microWakeWord model, room, speech recordings, playback conditions, and automated scoring — but different audio processing before the detector.**
+While researching Athena's original audio architecture, I designed and implemented **FrankenASP** specifically to compare TECHO5's open-source audio processing against Amazon's original factory Audio Signal Processor (ASP). FrankenASP runs the factory ASP in an external helper and feeds its processed audio into TECHO5's existing voice pipeline. It enables controlled comparisons on supported Echo models: **the same physical device, microphone array, microWakeWord model, room, speech recordings, playback conditions, and automated scoring — but different audio processing before the detector.**
 
 The difference was striking. [Read about the testing process and results](docs/athena-acoustic-comparison-20261025.md).
 
@@ -14,9 +14,11 @@ The difference was striking. [Read about the testing process and results](docs/a
 
 - `platforms/athena/` — Echo Show 8 (2nd generation): ARM32 Linux launcher and ARM32/Bionic factory ASP helper, build scripts, offline tests and fixtures. **Tested on a physical Echo Show 8 (2nd gen).**
 - `platforms/rook/` — Echo Spot (1st generation, 2017): ARM32 Linux launcher and ARM32/Bionic factory ASP helper, native tests and offline build scripts. **Tested on a physical Echo Spot (1st gen).**
-- `platforms/crown/` — Echo Show 8 (1st generation): ARM32 Linux launcher and ARM32/Bionic factory ASP helper for Fire OS 6.5.7.3 and universal V4 release packaging. **Experimental integration for hardware testing.** See [the Crown guide](platforms/crown/README.md).
+- `platforms/crown/` — Echo Show 8 (1st generation): ARM32 Linux launcher and ARM32/Bionic factory ASP helper for Fire OS 6.5.7.3 and universal V4 release packaging. **Tested on a physical Echo Show 8 (1st gen).** See [the Crown guide](platforms/crown/README.md).
 
-Athena and Rook are the stable, hardware-qualified platforms. See their documented firmware profiles for [Athena](platforms/athena/README.md#supported-firmware) and [Rook](platforms/rook/README.md#supported-firmware). Crown uses one qualified factory firmware in offline testing. The integrated release package still needs hardware testing.
+Athena, Rook and Crown are the hardware-qualified platforms. See their documented firmware profiles for [Athena](platforms/athena/README.md#supported-firmware), [Rook](platforms/rook/README.md#supported-firmware) and [Crown](platforms/crown/README.md#supported-firmware).
+
+**Crown support is now available thanks to [@njoythegame](https://github.com/njoythegame)**, who contributed the platform-specific helper, reference synchronization research, tests and on-device validation ([PR #4](https://github.com/dmit2k/frankenasp-v3/pull/4)). Thank you for making FrankenASP available on another Echo generation!
 
 Adding a model requires device-specific adaptation and on-device verification. Have an unused Echo collecting dust? You're always welcome to donate it to the maintainer for testing and experiments. :)
 
@@ -43,7 +45,7 @@ Maintainer release procedures are documented in [RELEASING.md](docs/RELEASING.md
 
 ## Install FrankenASP V3
 
-**Version 3.6 is the current recommended stable release.** Download the separate Athena, Rook or Linux x86_64 packages from [GitHub Releases](https://github.com/dmit2k/frankenasp-v3/releases).
+**Version 3.7 is the current recommended stable release.** Download the separate Athena, Rook, Crown or Linux x86_64 packages from [GitHub Releases](https://github.com/dmit2k/frankenasp-v3/releases).
 
 There are **two ways to prepare and install FrankenASP V3**:
 
@@ -70,7 +72,7 @@ A special thank-you also goes to **[@nuno407](https://github.com/nuno407)** for 
 
 | Codebase | Responsibility |
 | --- | --- |
-| **[FrankenASP V3](https://github.com/dmit2k/frankenasp-v3)** (this repository) | Device-specific ARM32 Linux launchers and ARM32/Bionic helpers for Athena and Rook; isolated, owner-provided factory runtime integration; microphone/reference adaptation, factory DSP processing, and mono PCM output; build scripts and tests. No proprietary Amazon binaries are distributed. |
+| **[FrankenASP V3](https://github.com/dmit2k/frankenasp-v3)** (this repository) | Device-specific ARM32 Linux launchers and ARM32/Bionic helpers for Athena, Rook and Crown; isolated, owner-provided factory runtime integration; microphone/reference adaptation, factory DSP processing, and mono PCM output; build scripts and tests. No proprietary Amazon binaries are distributed. |
 | **[TECHO5 External ASP V3](https://github.com/HuskerMinion/techo5)** | The platform-independent, optional host-side integration: native microphone/playback-reference capture, PCM-only helper interface, secure session lifecycle, selection and fallback between built-in and external processing, and delivery of processed PCM to the existing wake-word and voice pipeline. Factory-specific DSP knowledge stays out of TECHO5. |
 | **[Upstream TECHO5](https://github.com/HuskerMinion/techo5)** | The underlying Linux-based Echo platform: device and hardware support, audio playback, UI, Home Assistant integration, and local voice-satellite functionality. |
 

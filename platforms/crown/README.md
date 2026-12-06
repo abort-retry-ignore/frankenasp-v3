@@ -1,6 +1,6 @@
 # Echo Show 8 (1st generation) — Crown
 
-**Experimental FrankenASP V3 integration** for **Echo Show 8 (1st generation)** (`crown`, C7H6N3, factory model AEOCW, MT8163).
+**FrankenASP V3 platform** for **Echo Show 8 (1st generation)** (`crown`, C7H6N3, factory model AEOCW, MT8163).
 
 ## Supported firmware
 
@@ -32,12 +32,12 @@ Before loading the factory library, the child checks the hashes of `libasp.so` a
 ## Validation
 
 - Crown mock tests cover descriptor decoding, packetization, interpolation, timestamps, frame counts, and cleanup under native execution, ASAN and UBSAN. A Linux test exercises the procfs descriptor fallback with an inherited FD above the lowered soft limit.
-- ARM32/Bionic QEMU testing uses the matched Amazon runtime and synthetic input, with the real Speaker and ASR pipelines. Hardware checks for software reference, latency under load, mute/reopen and recovery are pending for this package.
-- Crown support was contributed by [njoythegame](https://github.com/njoythegame), who previously measured AEC and wake word on Crown using the development helper. See [PR #4](https://github.com/dmit2k/frankenasp-v3/pull/4).
+- ARM32/Bionic QEMU testing uses the matched Amazon runtime and synthetic input, with the real Speaker and ASR pipelines. The integrated test1 release was validated by the contributor on a physical Crown running TECHO5 v1.6.64: installation from a verified backup cache, update/check/rollback, wake word and STT during music, display load, playback stop/resume, mute/unmute and automatic fallback recovery. The test window was about one hour; XRUN counts and IPC latency percentiles were not available. See [the hardware report in PR #4](https://github.com/dmit2k/frankenasp-v3/pull/4).
+- Crown support was contributed by [njoythegame](https://github.com/njoythegame), who developed the helper, measured AEC and wake word, and validated the integrated package on hardware. See [PR #4](https://github.com/dmit2k/frankenasp-v3/pull/4).
 
 ## Installation
 
-Use the matching Crown release package and the corresponding universal installer/extractor. Follow the [desktop extraction and deployment guide](../../docs/ASP-EXTRACTOR.md) or the [on-device installation guide](../../docs/ASP-INSTALL.md). Use a TECHO5 build with Crown software reference support (v1.6.63 or a later compatible version). Hardware qualification of the integrated package is pending.
+Use the matching Crown release package and the corresponding universal installer/extractor. Follow the [desktop extraction and deployment guide](../../docs/ASP-EXTRACTOR.md) or the [on-device installation guide](../../docs/ASP-INSTALL.md). Use a TECHO5 build with Crown software reference support (v1.6.63 or a later compatible version). The integrated test1 package was hardware-qualified on TECHO5 v1.6.64; the 3.7 release uses the same native helper sources.
 
 ## Building
 
