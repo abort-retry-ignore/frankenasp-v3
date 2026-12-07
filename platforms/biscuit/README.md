@@ -96,7 +96,7 @@ its own Fire OS 8146 OTA. Release built from this branch, installed with the uni
 | Reboot | External launched 5 s after the daemon started; no fallback |
 | Mute and unmute | Helper keeps running. While muted TECHO5 zeroes the block before the helper sees it (`zeroNative`); a raw dump during mute is all zeros |
 | Echo reference | The Dot playing synthetic music at volume 0.4: the echo raised microphone 0 by 8 dB above the quiet room; the factory output did not rise (−0.8 dB). The same capture replayed with the loopback zeroed rose 2.5 dB. TECHO5's Built-in also stayed at its floor at this level, so this shows the reference working, not which canceller is better |
-| Long run | 12 hours, sampled every 5 minutes: results to follow |
+| Long run | 11.9 hours overnight, sampled every 5 minutes: one helper process throughout, no fallback, relaunch or overrun; 56–58 % of a core, RSS 7.8 MB flat; echod 48–50 MB, no growth; TECHO5's wake word at 50 frames/s throughout |
 
 How the equivalence was measured: TECHO5 hands every listener (wake word, speech-to-text) the same published frame,
 and its baby monitor streams exactly those frames (16-bit, 16 kHz) over a websocket. That stream was recorded while
@@ -111,9 +111,43 @@ Notes from the hardware:
 - Fire OS's bionic linker logs `unsupported flags DT_FLAGS_1=0x8000001` (NOW | PIE) when it loads the child. Harmless.
 - The Dot's kernel has no `execveat` (Linux 3.19) and its ext4 has no `renameat2` flags: see Installation.
 
-Still pending: a controlled acoustic comparison on the device (wake words from an external speaker, with and without
-the Dot's own music, Built-in against External), and the louder own-music case, where offline the factory front end
-caught 33 of 92 words against TECHO5's 16.
+### Acoustic comparison on the device (2026-12-07)
+
+A closed, furnished room (reverberation time 0.22 s, from a sweep), the Dot on a desk. The talker: another Echo
+2.2 m away and about 1 m higher, playing twelve "Alexa" recordings (six Piper voices, two each, equalised), one every
+12 s, at −57 dBFS at the Dot's microphones, about where a normal voice from that distance lands on this unit. The
+Dot's own music: a thrash metal track. Every second was recorded as TECHO5's raw capture and its published stream.
+
+Live, counted from TECHO5's `wake detected` log lines: wake word "Alexa" (microWakeWord with TECHO5's thresholds,
+0.85 and 0.75 while playing, on its exact feature front end, `TECHO5_WAKE_FRONTEND=exact`), a silent assistant.
+
+| Dot's own music | Built-in | External (this platform) |
+| --- | --- | --- |
+| none | 12/12 | 12/12 |
+| volume 0.4 | 12/12 | – |
+| full volume | 5/12 | 12/12 |
+
+Offline on the same recordings (TECHO5's front end through its own code, this helper under qemu as one stream;
+microWakeWord exact / approximate feature front end):
+
+| Recording | Word over the rest (200–4000 Hz) | Built-in | External |
+| --- | --- | --- | --- |
+| quiet (three recordings) | +30 dB | 12/12 / 12/12 | 12/12 / 12/12 |
+| Dot's music, volume 0.4 | +7 dB | 12 / 9 | 12 / 12 |
+| volume 0.8 | −4 dB | 8 / 1 | 12 / 12 |
+| full volume (three recordings) | −9 dB | 1–2 / 0 | 12 / 12 |
+
+No false wakes in any recording, including 5 minutes of the Dot's own music at four volumes. Offline agrees with
+live for External. For Built-in at full volume its scores sit at the threshold: microWakeWord on the device's own
+published stream gives 4 of the live 5.
+
+Two side results:
+
+- TECHO5's own front end replayed offline matches the device during the Dot's music as well, once its canceller
+  starts fresh and every second of playback is recorded: median residual −61 dB over 139 two-second windows (the
+  few misses are its leveler changing gain inside a window).
+- Placement changes the echo a lot: on a soft surface the same Dot coupled its own music into its microphones 11 dB
+  more weakly (200–4000 Hz) than on a desk.
 
 ## Installation
 
