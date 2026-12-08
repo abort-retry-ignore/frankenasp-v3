@@ -2,7 +2,7 @@
 
 **Experimental FrankenASP V3 platform** for the **Echo Dot (2nd generation)** (`biscuit`, model RS03QR, MT8163) running TECHO5 Dot. Derived from the Crown platform: same helper structure, launcher and release packaging, with the Dot's nine-channel capture.
 
-Tested offline (qemu-arm, the factory libraries from the owner's OTA, the unit's own microphone calibration) and on one Echo Dot 2 under TECHO5 Dot v1.0.92 ([Hardware testing](#hardware-testing-one-echo-dot-2-2026-12-06)). A controlled acoustic wake word comparison on the device is still pending.
+Tested offline (qemu-arm, the factory libraries from the owner's OTA, the unit's own microphone calibration) and on one Echo Dot 2 under TECHO5 Dot v1.0.92 ([Hardware testing](#hardware-testing-one-echo-dot-2-2026-12-06)). The device results were taken with the first `nobinder.so`; the current one ([Binder stand-in](#binder-stand-in-nobinderso)) has only run under qemu.
 
 ## Supported firmware
 
@@ -26,12 +26,35 @@ The helper drives the factory library as Crown's does:
 
 Two differences from Crown:
 
-- **Binder.** Biscuit's `libasp.so` pulls in `libshm.so` (through `liblipc` / `libace_osal`), whose constructor calls `ProcessState::self()`. Bionic's libbinder terminates the process when it cannot open the driver, and the launcher's private `/dev` has none. (TECHO5 Dot's kernel does have `/dev/binder`, but nothing serves it.) `src/nobinder.c` is preloaded into the child (`LD_PRELOAD=/factory/nobinder.so`, set by the launcher). It hands the library `/dev/zero` for the binder nodes, answers `BINDER_VERSION` with 7 and refuses every transaction, using raw system calls. Without it the child aborts under qemu at load.
+- **Binder.** Biscuit's `libasp.so` pulls in `libshm.so` (through `liblipc` / `libace_osal`), whose constructor calls `ProcessState::self()`. Bionic's libbinder terminates the process when it cannot open the driver, and the launcher's private `/dev` has none. (TECHO5 Dot's kernel does have `/dev/binder`, but nothing serves it.) `src/nobinder.c` is preloaded into the child (`LD_PRELOAD=/factory/nobinder.so`, set by the launcher) and stands in for the driver: see [Binder stand-in](#binder-stand-in-nobinderso). Without it the child aborts under qemu at load.
 - **Seven calibration nodes.** The Dot's device tree has `idme/miccal.0` … `.6` (the same values as `/proc/idme/miccal.N`), so the installer's discovery finds seven, and the launcher requires all seven.
 
 The ASR path itself uses four of the seven microphones (`AFE.cfg` "ASR MicChannelMapper": channels 1, 2, 4, 5).
 
 The helper sends factory ASR samples unchanged, low-bit metadata included. Before loading the factory library, the child checks the hashes of `libasp.so` and of the deployed (transformed) `asp.cfg`; with the original `asp.cfg` it fails before READY.
+
+## Binder stand-in (nobinder.so)
+
+`open` and `openat` of `/dev/binder`, `/dev/vndbinder` and `/dev/hwbinder` return `/dev/zero`. Binder requests are answered when the descriptor they are made on is `/dev/zero` (character device 1:5, asked of the kernel each time):
+
+| Request (32-bit ABI) | Answer |
+| --- | --- |
+| `BINDER_VERSION` | protocol 7 (`EFAULT` without a buffer) |
+| `BINDER_SET_MAX_THREADS`, `BINDER_THREAD_EXIT` | success |
+| `BINDER_WRITE_READ` and every other request of binder's type | `EINVAL` |
+
+No descriptor is remembered, so there is nothing to go stale: several opens, `dup`/`dup2`/`fcntl` copies and threads work without hooks, and a closed number reused for another file goes to the kernel. Every other path, descriptor and ioctl is passed through.
+
+What the factory libraries ask of it, traced under qemu over 55 s of audio: one `open`, one `BINDER_VERSION`, one `SET_MAX_THREADS` and six `WRITE_READ`; no `close` or `dup` of that descriptor. `libbinder.so` imports plain `open`, so `open64` and `__open_2` are not covered.
+
+Tests (`tests/test_nobinder.c`): all three paths through `open` and `openat`, several descriptors at once, duplicates, close and reuse, unsupported requests, pass-through of other files, and four threads.
+
+```sh
+make test sanitize                       # on the PC, also under ASAN and UBSAN
+BIONIC_ROOT=/path/to/factory-runtime NOBINDER=/path/to/nobinder.so tests/run_nobinder_qemu.sh   # the built .so
+```
+
+Under qemu the helper's output with this `nobinder.so` equals, in the top 15 bits of every sample, the output the Echo Dot 2 itself produced from the same raw capture with the first one (three captures, 24.9, 45.3 and 38.2 s). It has not run on a Dot.
 
 ## Validation (offline, 2026-12-06)
 
