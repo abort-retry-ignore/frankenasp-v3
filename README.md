@@ -4,9 +4,9 @@ External factory audio DSP helper for TECHO5, built per device platform.
 
 ## Why this project?
 
-The Echo Show 8 (2nd generation) and Echo Spot (1st generation) are both appealing local voice satellites, with four microphones and capable audio hardware. But wake-word detection with TECHO5's open-source audio frontend can be disappointing, especially when an Echo is playing music. On the Show 8, stereo music playback makes the problem considerably more apparent.
+Echo Show 8 and Echo Spot devices are appealing local voice satellites, with microphone arrays and capable audio hardware. But wake-word detection with TECHO5's open-source audio frontend can be disappointing, especially when an Echo is playing music. On the Show 8, stereo music playback makes the problem considerably more apparent.
 
-While researching Athena's original audio architecture, I designed and implemented **FrankenASP** specifically to compare TECHO5's open-source audio processing against Amazon's original factory Audio Signal Processor (ASP). FrankenASP runs the factory ASP in an external helper and feeds its processed audio into TECHO5's existing voice pipeline. It now enables controlled comparisons on either supported Echo model: **the same physical device, microphone array, microWakeWord model, room, speech recordings, playback conditions, and automated scoring — but different audio processing before the detector.**
+While researching Athena's original audio architecture, I designed and implemented **FrankenASP** specifically to compare TECHO5's open-source audio processing against Amazon's original factory Audio Signal Processor (ASP). FrankenASP runs the factory ASP in an external helper and feeds its processed audio into TECHO5's existing voice pipeline. It enables controlled comparisons on supported Echo models: **the same physical device, microphone array, microWakeWord model, room, speech recordings, playback conditions, and automated scoring — but different audio processing before the detector.**
 
 The difference was striking. [Read about the testing process and results](docs/athena-acoustic-comparison-20261025.md).
 
@@ -14,10 +14,12 @@ The difference was striking. [Read about the testing process and results](docs/a
 
 - `platforms/athena/` — Echo Show 8 (2nd generation): ARM32 Linux launcher and ARM32/Bionic factory ASP helper, build scripts, offline tests and fixtures. **Tested on a physical Echo Show 8 (2nd gen).**
 - `platforms/rook/` — Echo Spot (1st generation, 2017): ARM32 Linux launcher and ARM32/Bionic factory ASP helper, native tests and offline build scripts. **Tested on a physical Echo Spot (1st gen).**
-- `platforms/crown/` — Echo Show 8 (1st generation): ARM32 Linux launcher and ARM32/Bionic factory ASP helper for Fire OS 6.5.7.3 and universal V4 release packaging. **Experimental integration for hardware testing.** See [the Crown guide](platforms/crown/README.md).
-- `platforms/biscuit/` — Echo Dot (2nd generation): the Crown helper and launcher adapted to the Dot's nine-channel capture, for Fire OS 6.5.7.4.1. **Experimental, offline-tested only.** See [the Biscuit guide](platforms/biscuit/README.md).
+- `platforms/crown/` — Echo Show 8 (1st generation): ARM32 Linux launcher and ARM32/Bionic factory ASP helper, build scripts and offline tests. **Tested on a physical Echo Show 8 (1st gen).**
+- `platforms/biscuit/` — Echo Dot (2nd generation): the Crown helper and launcher adapted to the Dot's nine-channel capture, for Fire OS 6.5.7.4.1. **Experimental: tested on one physical Echo Dot (2nd gen), apart from the latest `nobinder.so`.** See [the Biscuit guide](platforms/biscuit/README.md).
 
-Athena and Rook are the stable, hardware-qualified platforms. See their documented firmware profiles for [Athena](platforms/athena/README.md#supported-firmware) and [Rook](platforms/rook/README.md#supported-firmware). Crown uses one qualified factory firmware in offline testing. The integrated release package still needs hardware testing.
+Athena, Rook and Crown are the hardware-qualified platforms. See their documented firmware profiles for [Athena](platforms/athena/README.md#supported-firmware), [Rook](platforms/rook/README.md#supported-firmware) and [Crown](platforms/crown/README.md#supported-firmware).
+
+**Crown support is now available thanks to [@njoythegame](https://github.com/njoythegame)**, who contributed the platform-specific helper, reference synchronization research, tests and on-device validation ([PR #4](https://github.com/dmit2k/frankenasp-v3/pull/4)). Thank you for making FrankenASP available on another Echo generation!
 
 Adding a model requires device-specific adaptation and on-device verification. Have an unused Echo collecting dust? You're always welcome to donate it to the maintainer for testing and experiments. :)
 
@@ -25,33 +27,20 @@ Adding a model requires device-specific adaptation and on-device verification. H
 
 [Echo Show 8 Gen 2 (Athena): controlled wake-word performance comparison](docs/athena-acoustic-comparison-20261025.md) — measured results for native TECHO5 versus Amazon factory ASP processing, including mono/stereo music playback, quiet and normal speech, spatial interference, and the test-room diagram.
 
-## Build and test
-
-```sh
-cd platforms/athena
-make test
-make asan
-make ubsan
-```
-
-Production ARM32 launcher and Bionic child are built separately using `platforms/athena/build_launcher.sh` and `platforms/athena/build_bionic.sh`, with externally supplied cross-compilers and owner-provided Bionic link inputs. Each script requires `OUT_DIR` outside the platform source directory and builds without invoking or installing the binaries on a device.
-
-**Vendor library files, firmware, calibration data and private runtime images are not distributed with this repository.**
-
-The desktop extractor and device installer share a platform-independent Go core in `internal/asp`; platform-specific native launchers and helpers remain under `platforms/`. Common tooling supports other Echo codenames and compatible factory firmware, while TECHO5 External ASP native helpers are maintained per platform.
-
-Maintainer release procedures are documented in [RELEASING.md](docs/RELEASING.md).
-
 ## Install FrankenASP V3
 
-**Version 3.6 is the current recommended stable release.** Download the separate Athena, Rook or Linux x86_64 packages from [GitHub Releases](https://github.com/dmit2k/frankenasp-v3/releases).
+**Version 3.7 is the current recommended stable release.** Download the separate Athena, Rook, Crown or Linux x86_64 packages from [GitHub Releases](https://github.com/dmit2k/frankenasp-v3/releases).
 
 There are **two ways to prepare and install FrankenASP V3**:
 
 - **On-device (the lazy way):** Use `asp-installer` directly on the Echo to download or read a full Amazon OTA, extract the factory DSP files, and install the runtime. This is straightforward but **very slow and resource-intensive** on the Echo; plan for **more than 1 GB of free space on `/data`**, particularly when downloading and retaining the OTA. This is the practical option if you do not have a Linux desktop. See the [on-device installation guide](docs/ASP-INSTALL.md).
-- **Linux desktop + Echo (recommended):** Use `asp-extractor` on a Linux x86_64 computer for the resource-intensive OTA or TECHO5-backup processing. It can maintain a reusable **local library of verified factory firmware extracts across supported devices and firmware versions**, then deliver only the selected factory files and installer package to the Echo. Run `asp-installer` on the Echo to install or update the runtime. This avoids heavy extraction and storage demands on the device. See the [desktop extraction and deployment guide](docs/ASP-EXTRACTOR.md).
+- **Linux desktop + Echo (recommended):** Use `asp-extractor` on a Linux x86_64 computer for the resource-intensive full OTA or supported raw ext4 backup processing (including compatible TWRP partition backups). No OTA is needed when a compatible backup or verified cache is available. It can maintain a reusable **local library of verified factory firmware extracts across supported devices and firmware versions**, then deliver only the selected factory files and installer package to the Echo. Run `asp-installer` on the Echo to install or update the runtime. This avoids heavy extraction and storage demands on the device. See the [desktop extraction and deployment guide](docs/ASP-EXTRACTOR.md).
 
 Both workflows require a TECHO5 build containing External ASP V3 support ([upstream PR #407](https://github.com/HuskerMinion/techo5/pull/407), merged), root access to the supported Echo, and factory files obtained from an owner-provided firmware source. **FrankenASP release packages do not include proprietary Amazon firmware or factory binaries.** Neither workflow automatically enables External ASP in TECHO5; select it manually after verifying the installed runtime.
+
+## For developers
+
+Source builds, tests, platform-specific packaging and release procedures are documented in the [developer and release guide](docs/RELEASING.md). The desktop extractor and on-device installer share a platform-independent Go core; native helpers remain platform-specific.
 
 ## Built on TECHO5 — with genuine gratitude
 
@@ -71,7 +60,7 @@ A special thank-you also goes to **[@nuno407](https://github.com/nuno407)** for 
 
 | Codebase | Responsibility |
 | --- | --- |
-| **[FrankenASP V3](https://github.com/dmit2k/frankenasp-v3)** (this repository) | Device-specific ARM32 Linux launchers and ARM32/Bionic helpers for Athena and Rook; isolated, owner-provided factory runtime integration; microphone/reference adaptation, factory DSP processing, and mono PCM output; build scripts and tests. No proprietary Amazon binaries are distributed. |
+| **[FrankenASP V3](https://github.com/dmit2k/frankenasp-v3)** (this repository) | Device-specific ARM32 Linux launchers and ARM32/Bionic helpers for Athena, Rook and Crown; isolated, owner-provided factory runtime integration; microphone/reference adaptation, factory DSP processing, and mono PCM output; build scripts and tests. No proprietary Amazon binaries are distributed. |
 | **[TECHO5 External ASP V3](https://github.com/HuskerMinion/techo5)** | The platform-independent, optional host-side integration: native microphone/playback-reference capture, PCM-only helper interface, secure session lifecycle, selection and fallback between built-in and external processing, and delivery of processed PCM to the existing wake-word and voice pipeline. Factory-specific DSP knowledge stays out of TECHO5. |
 | **[Upstream TECHO5](https://github.com/HuskerMinion/techo5)** | The underlying Linux-based Echo platform: device and hardware support, audio playback, UI, Home Assistant integration, and local voice-satellite functionality. |
 

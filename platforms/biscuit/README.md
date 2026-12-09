@@ -194,7 +194,7 @@ Two things the Dot's Fire OS kernel (3.18.19) lacks:
 
 ## Building
 
-As Crown. Run from `platforms/biscuit/`, with output directories outside the source checkout:
+As Crown ([developer and release guide](../../docs/RELEASING.md)). Run from `platforms/biscuit/`, with output directories outside the source checkout:
 
 ```sh
 OUT_DIR=/path/to/child-build BIONIC_ROOT=/path/to/factory-runtime ./build_bionic.sh   # asp1-child, nobinder.so
